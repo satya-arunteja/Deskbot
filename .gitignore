@@ -1,0 +1,5 @@
+# Wi-Fi and OTA passwords - never commit
+secrets.h
+# build output
+build/
+*.bin
