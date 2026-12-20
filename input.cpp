@@ -1,0 +1,145 @@
+// input.cpp - BOOT button gestures, Serial commands, sleep
+#include "deskbot.h"
+#include <WiFi.h>
+
+bool asleep = false;
+
+// ---------------- Sleep ----------------
+void goToSleep() {
+  asleep = true;
+  u8g2.setPowerSave(1);
+  Serial.println("sleep: screen off (any input wakes)");
+}
+
+void wakeUp() {
+  asleep = false;
+  u8g2.setContrast(0);
+  u8g2.setPowerSave(0);
+  fullIntro = false;
+  openK = 0.06f;
+  goScene(SC_WAKE);
+  Serial.println("sleep: waking up");
+}
+
+// ---------------- Events ----------------
+void handleEvent(uint8_t e) {
+  lastInteraction = millis();
+  forceNight = false;
+  if (asleep) { wakeUp(); return; }
+  if (scene != SC_FACE) { goScene(SC_FACE); Serial.println("event: intro skipped"); return; }
+  switch (e) {
+    case EV_TAP:
+      if (clockK > 0.0f) {
+        clockShowUntil = 0;
+        Serial.println("event: tap -> back to face");
+      } else {
+        Serial.println("event: tap -> happy reaction");
+      }
+      reactionMood = HAPPY;
+      reactionUntil = millis() + 1500;
+      break;
+    case EV_DTAP:
+      if (timeValid()) { clockShowUntil = millis() + SHOW_CLOCK_MS; Serial.println("event: double-tap -> show clock"); }
+      else Serial.println("event: double-tap -> time not synced yet");
+      break;
+    case EV_LONG:
+      Serial.println("event: long-press -> sleep");
+      goToSleep();
+      break;
+  }
+}
+
+void pollButton() {
+  static bool lastRaw = HIGH, stable = HIGH, longFired = false;
+  static uint32_t lastChange = 0, pressStart = 0, lastRelease = 0;
+  static uint8_t clicks = 0;
+  uint32_t now = millis();
+  bool raw = digitalRead(PIN_BTN);
+
+  if (raw != lastRaw) { lastRaw = raw; lastChange = now; }
+  if (now - lastChange > 25 && raw != stable) {
+    stable = raw;
+    if (stable == LOW) { pressStart = now; longFired = false; }
+    else if (!longFired) { clicks++; lastRelease = now; }
+  }
+  if (stable == LOW && !longFired && now - pressStart > 600) {
+    longFired = true; clicks = 0;
+    handleEvent(EV_LONG);
+  }
+  if (clicks > 0 && stable == HIGH && now - lastRelease > 300) {
+    handleEvent(clicks >= 2 ? EV_DTAP : EV_TAP);
+    clicks = 0;
+  }
+}
+
+// ---------------- Serial commands ----------------
+static void printHelp() {
+  Serial.println("commands:");
+  Serial.println("  mood neutral|happy|sad|sleepy|angry|bored");
+  Serial.println("  tap | dtap | long          (fake button gestures)");
+  Serial.println("  clock | time               (show clock / print time)");
+  Serial.println("  test idle | test clock | test night   (skip the waiting)");
+  Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
+}
+
+static void handleCommand(char* cmd) {
+  lastInteraction = millis();
+  forceNight = false;
+
+  if (!strcmp(cmd, "help")) { printHelp(); }
+  else if (!strncmp(cmd, "mood ", 5)) {
+    for (uint8_t i = 0; i < MOOD_COUNT; i++) {
+      if (!strcmp(cmd + 5, MOOD_NAMES[i])) {
+        if (asleep) { asleep = false; u8g2.setPowerSave(0); }
+        if (scene != SC_FACE) goScene(SC_FACE);
+        mood = (Mood)i; reactionUntil = 0; clockShowUntil = 0;
+        Serial.printf("mood: %s\n", MOOD_NAMES[i]);
+        return;
+      }
+    }
+    Serial.println("unknown mood - type 'help'");
+  }
+  else if (!strcmp(cmd, "tap"))    handleEvent(EV_TAP);
+  else if (!strcmp(cmd, "dtap"))   handleEvent(EV_DTAP);
+  else if (!strcmp(cmd, "long"))   handleEvent(EV_LONG);
+  else if (!strcmp(cmd, "clock"))  handleEvent(EV_DTAP);
+  else if (!strcmp(cmd, "time")) {
+    struct tm ti;
+    if (nowTm(ti)) {
+      char b[32];
+      strftime(b, sizeof(b), "%a %d %b %Y %H:%M:%S", &ti);
+      Serial.printf("time: %s\n", b);
+    } else Serial.println("time: not synced yet (needs Wi-Fi)");
+  }
+  else if (!strcmp(cmd, "test idle"))  { lastInteraction = millis() - IDLE_AFTER_MS;  Serial.println("test: idle"); }
+  else if (!strcmp(cmd, "test clock")) { lastInteraction = millis() - CLOCK_AFTER_MS; Serial.println("test: clock"); }
+  else if (!strcmp(cmd, "test night")) { forceNight = true; lastInteraction = millis() - IDLE_AFTER_MS; Serial.println("test: night"); }
+  else if (!strcmp(cmd, "sleep"))  goToSleep();
+  else if (!strcmp(cmd, "wake"))   wakeUp();
+  else if (!strcmp(cmd, "replay")) {
+    asleep = false; u8g2.setPowerSave(0); u8g2.setContrast(0);
+    fullIntro = true; openK = 0.06f; goScene(SC_WAKE);
+  }
+  else if (!strcmp(cmd, "hi"))     { if (asleep) { asleep = false; u8g2.setPowerSave(0); } goScene(SC_HI); }
+  else if (!strcmp(cmd, "fps"))    Serial.printf("fps: %lu\n", (unsigned long)fpsValue);
+  else if (!strcmp(cmd, "wifi")) {
+    if (WiFi.status() == WL_CONNECTED)
+      Serial.printf("wifi: %s, IP %s, signal %d dBm\n", WiFi.SSID().c_str(),
+                    WiFi.localIP().toString().c_str(), WiFi.RSSI());
+    else Serial.println("wifi: not connected (retrying in background)");
+  }
+  else Serial.println("unknown command - type 'help'");
+}
+
+void readSerial() {
+  static char buf[64];
+  static uint8_t len = 0;
+  while (Serial.available()) {
+    char c = Serial.read();
+    if (c == '\n' || c == '\r') {
+      if (len) { buf[len] = 0; handleCommand(buf); len = 0; }
+    } else if (len < sizeof(buf) - 1) {
+      buf[len++] = c;
+    }
+  }
+}
