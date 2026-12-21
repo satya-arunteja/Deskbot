@@ -27,17 +27,16 @@ void handleEvent(uint8_t e) {
   forceNight = false;
   if (asleep) { wakeUp(); return; }
   if (scene != SC_FACE) { goScene(SC_FACE); Serial.println("event: intro skipped"); return; }
+  stopSlideshow();
   switch (e) {
-    case EV_TAP:
-      if (clockK > 0.0f) {
-        clockShowUntil = 0;
-        Serial.println("event: tap -> back to face");
-      } else {
-        Serial.println("event: tap -> happy reaction");
-      }
-      reactionMood = HAPPY;
-      reactionUntil = millis() + 1500;
+    case EV_TAP: {
+      static const ExprId TAP_REACTIONS[] = { E_HAPPY, E_JOY, E_GIGGLE, E_WINK, E_GRATEFUL };
+      if (clockK > 0.0f) { clockShowUntil = 0; Serial.println("event: tap -> back to face"); }
+      ExprId r = pickExpr(TAP_REACTIONS, sizeof(TAP_REACTIONS));
+      playReaction(r, 1500 + random(-200, 400));
+      Serial.printf("event: tap -> %s\n", EXPRS[r].name);
       break;
+    }
     case EV_DTAP:
       if (timeValid()) { clockShowUntil = millis() + SHOW_CLOCK_MS; Serial.println("event: double-tap -> show clock"); }
       else Serial.println("event: double-tap -> time not synced yet");
@@ -81,6 +80,7 @@ static void printHelp() {
   Serial.println("  test idle | test clock | test night   (skip the waiting)");
   Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
+  Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
 }
 
 static void handleCommand(char* cmd) {
@@ -93,7 +93,7 @@ static void handleCommand(char* cmd) {
       if (!strcmp(cmd + 5, MOOD_NAMES[i])) {
         if (asleep) { asleep = false; u8g2.setPowerSave(0); }
         if (scene != SC_FACE) goScene(SC_FACE);
-        mood = (Mood)i; reactionUntil = 0; clockShowUntil = 0;
+        mood = (Mood)i; reactionUntil = 0; clockShowUntil = 0; stopSlideshow();
         Serial.printf("mood: %s\n", MOOD_NAMES[i]);
         return;
       }
@@ -116,6 +116,22 @@ static void handleCommand(char* cmd) {
   else if (!strcmp(cmd, "test clock")) { lastInteraction = millis() - cfg.clock_s * 1000UL; Serial.println("test: clock"); }
   else if (!strcmp(cmd, "test night")) { forceNight = true; lastInteraction = millis() - cfg.idle_s * 1000UL; Serial.println("test: night"); }
   else if (!strcmp(cmd, "status"))       printStatus();
+  else if (!strcmp(cmd, "expr list"))    listExprs();
+  else if (!strcmp(cmd, "expr all"))     { if (scene != SC_FACE) goScene(SC_FACE); startSlideshow(); Serial.println("expr: slideshow, 2.5 s each (any input stops)"); }
+  else if (!strcmp(cmd, "expr off"))     { stopSlideshow(); reactionUntil = 0; }
+  else if (!strncmp(cmd, "expr ", 5)) {
+    char name[20]; int secs = 4;
+    int n = sscanf(cmd + 5, "%19s %d", name, &secs);
+    int id = (n >= 1) ? findExpr(name) : -1;
+    if (id < 0) Serial.println("unknown expression - type 'expr list'");
+    else {
+      if (asleep) { asleep = false; u8g2.setPowerSave(0); }
+      if (scene != SC_FACE) goScene(SC_FACE);
+      stopSlideshow(); clockShowUntil = 0;
+      playReaction((ExprId)id, (uint32_t)constrain(secs, 1, 600) * 1000UL);
+      Serial.printf("expr %d: %s\n", id + 1, EXPRS[id].name);
+    }
+  }
   else if (!strcmp(cmd, "config"))       printSettings();
   else if (!strcmp(cmd, "config reset")) { resetSettings(); Serial.println("config: back to defaults"); }
   else if (!strcmp(cmd, "reboot"))       { Serial.println("rebooting..."); delay(100); ESP.restart(); }

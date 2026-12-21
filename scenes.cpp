@@ -32,9 +32,8 @@ static float wakeOpen(uint32_t t) {
 
 EyeShape sceneTarget(uint32_t now) {
   uint32_t t = now - sceneStart;
-  EyeShape e = MOOD_SHAPES[NEUTRAL];
+  EyeShape e = EXPRS[E_NEUTRAL].shape;
   sceneGlance = true;
-  fxMood = NEUTRAL;
 
   switch (scene) {
     case SC_WAKE:
@@ -56,20 +55,20 @@ EyeShape sceneTarget(uint32_t now) {
 
     case SC_WIFI_OK:
       if (t < WIFI_OK_MS - 450) {
-        e = MOOD_SHAPES[HAPPY]; e.w = 24; e.h = 22; e.dy = 12; e.happyCut = 9;
+        e = EXPRS[E_HAPPY].shape; e.w = 24; e.h = 22; e.dy = 12; e.happyCut = 9;
       }
       glanceTX = 0; glanceTY = -2;
       if (t > WIFI_OK_MS) goScene(cfg.hi_intro ? SC_HI : SC_FACE);
       break;
 
     case SC_WIFI_FAIL:
-      e = MOOD_SHAPES[SAD]; e.dy = 12; e.h = 18;
+      e = EXPRS[E_SAD].shape; e.dy = 12; e.h = 18;
       glanceTX = 0; glanceTY = -2;
       if (t > WIFI_FAIL_MS) goScene(cfg.hi_intro ? SC_HI : SC_FACE);
       break;
 
     case SC_HI:
-      e = MOOD_SHAPES[HAPPY];
+      e = EXPRS[E_HAPPY].shape;
       e.dx = (t > HI_MS - 400) ? 0 : -18;
       glanceTX = 0; glanceTY = 0;
       if (t > HI_MS) goScene(SC_FACE);
@@ -78,10 +77,7 @@ EyeShape sceneTarget(uint32_t now) {
     case SC_FACE:
     default:
       sceneGlance = false;
-      if (attention == AT_NIGHT)       fxMood = SLEEPY;
-      else if (attention != AT_ACTIVE) fxMood = NEUTRAL;
-      else fxMood = (now < reactionUntil) ? reactionMood : mood;
-      e = MOOD_SHAPES[fxMood];
+      e = faceTarget(now);
       break;
   }
   return e;
@@ -152,9 +148,9 @@ void render(uint32_t now) {
   if (scene == SC_FACE) {
     if (clockK <= 0.4f) {
       float faceOpen = 1.0f - (clockK / 0.4f) * 0.95f;
-      drawEyes(s * faceOpen);
+      drawEyes(s * faceOpen, now);
       if (clockK < 0.02f) {
-        drawMoodFx(fxMood, now, lx, rx, ey, hw, hh);
+        drawFx(shownFx, now);
         if (attention == AT_NIGHT) drawMiniTime();
         if (now < toastUntil) {
           drawWifiIcon(116, 12, toastOk ? 3 : 0, 0.6f);
@@ -166,7 +162,7 @@ void render(uint32_t now) {
       drawClock((int)((1.0f - easeOut(p)) * 64), now);
     }
   } else {
-    drawEyes(s);
+    drawEyes(s, now);
     renderIntro(now, t, lx, rx, ey, hw, hh);
     if (scene == SC_WAKE) {                       // firmware version, tiny, during wake-up
       u8g2.setFont(u8g2_font_4x6_tf);

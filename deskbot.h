@@ -6,7 +6,7 @@
 #include <time.h>
 #include "secrets.h"
 
-#define FW_VERSION "0.3.0"
+#define FW_VERSION "0.4.0"
 
 // Set to 1 only to test OTA rollback: the firmware restarts before confirming itself.
 #define SIMULATE_BAD_UPDATE 0
@@ -61,17 +61,59 @@ struct EyeShape {
   float lidAngry;    // slanted lid, deeper at the inner corner
   float lidSad;      // slanted lid, deeper at the outer corner
   float happyCut;    // curved cut from below (smiling eyes)
+  float lidBot;      // flat bottom lid
+  float asym;        // -0.5..0.5: one eye bigger than the other
+};
+
+// How an eye is drawn
+enum EyeStyle : uint8_t { ST_ROUND, ST_ARC_HAPPY, ST_ARC_SLEEP, ST_LINE, ST_SQUEEZE, ST_HEART,
+                          ST_STAR, ST_X, ST_SPIRAL, ST_RING, ST_DOT, ST_WINK };
+// Effects drawn around the eyes (bit flags, combine with |)
+enum : uint16_t {
+  FX_BLUSH = 1 << 0, FX_SPARKLE = 1 << 1, FX_TEARS = 1 << 2, FX_STREAM = 1 << 3,
+  FX_ZZZ = 1 << 4, FX_VEIN = 1 << 5, FX_DOTS = 1 << 6, FX_PUFF = 1 << 7,
+  FX_SWEAT = 1 << 8, FX_QUESTION = 1 << 9, FX_EXCLAIM = 1 << 10, FX_GLOOM = 1 << 11,
+  FX_NOTE = 1 << 12, FX_STEAM = 1 << 13, FX_HEARTS = 1 << 14, FX_BUBBLE = 1 << 15
+};
+// Motion layered on top of an expression
+enum AnimStyle : uint8_t { AN_NONE, AN_SHAKE, AN_BOUNCE, AN_WIGGLE, AN_PULSE, AN_DART, AN_FLOAT, AN_TREMBLE };
+
+enum ExprId : uint8_t {
+  E_NEUTRAL, E_CALM, E_CURIOUS, E_SKEPTICAL, E_FOCUSED, E_THINKING,
+  E_HAPPY, E_JOY, E_LAUGH, E_LOVE, E_EXCITED, E_PROUD, E_GIGGLE, E_WINK, E_GRATEFUL,
+  E_SAD, E_CRYING, E_LONELY, E_POUT, E_HURT,
+  E_SLEEPY, E_DROWSY, E_YAWN, E_DOZING, E_SLEEPING,
+  E_ANGRY, E_ANNOYED, E_FURIOUS, E_GRUMPY,
+  E_BORED, E_UNIMPRESSED, E_SIGH, E_RESTLESS,
+  E_SURPRISED, E_SHOCKED, E_SCARED, E_CONFUSED, E_DIZZY, E_EMBARRASSED, E_MISCHIEVOUS,
+  E_COUNT
+};
+
+struct Expression {
+  const char* name;
+  Mood      family;      // mood it belongs to
+  EyeShape  shape;
+  EyeStyle  style;
+  uint16_t  fx;          // always-on effects
+  uint16_t  fxOpt;       // effects each variant may add (50% chance each)
+  AnimStyle anim;
+  bool      big;         // anticipation: squash before the change
+  uint8_t   unlockDay;   // day of friendship it becomes available (0 = always)
 };
 
 extern const char* const MOOD_NAMES[MOOD_COUNT];
 extern const char* const SCENE_NAMES[];
 extern const char* const ATTN_NAMES[];
-extern const EyeShape MOOD_SHAPES[MOOD_COUNT];
+extern const Expression EXPRS[E_COUNT];
+extern const ExprId MOOD_BASE[MOOD_COUNT];
 
 // ---------------- Shared state ----------------
 // face.cpp
-extern Mood mood, reactionMood, fxMood;
+extern Mood mood;
+extern ExprId shownExpr;
+extern uint16_t shownFx;
 extern uint32_t reactionUntil;
+extern uint16_t daysTogether;
 extern EyeShape cur;
 extern float openK, pop, popVel;
 extern uint8_t lastKey;
@@ -119,12 +161,19 @@ void drawPaw(float px, float py, float ang);
 void drawHiBubble(int x, int y);
 void drawMessage(const char* msg, int pct);
 
-// face.cpp - eyes and mood effects
+// face.cpp - expression engine, effects, idle life
 float blinkScale(uint32_t now);
-void drawEye(float cx, float cy, const EyeShape& s, float scale, bool leftEye);
-void drawEyes(float scale);
-void drawMoodFx(Mood m, uint32_t now, float lx, float rx, float ey, float hw, float hh);
+void drawEyes(float scale, uint32_t now);
+void drawFx(uint16_t fx, uint32_t now);
 void updateFace(uint32_t now);
+EyeShape faceTarget(uint32_t now);
+void playReaction(ExprId e, uint32_t ms);
+ExprId pickExpr(const ExprId* list, uint8_t n);
+bool exprUnlocked(ExprId e);
+int findExpr(const char* name);
+void listExprs();
+void startSlideshow();
+void stopSlideshow();
 
 // scenes.cpp - intro scenes and rendering
 void goScene(Scene s);
