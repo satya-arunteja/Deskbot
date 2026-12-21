@@ -25,11 +25,11 @@ bool isNight() {
   if (forceNight) return true;
   struct tm ti;
   if (!nowTm(ti)) return false;
-  return ti.tm_hour >= NIGHT_START_H || ti.tm_hour < NIGHT_END_H;
+  return inHourWindow(ti.tm_hour, cfg.night_on, cfg.night_off);
 }
 
 int displayHour(const struct tm& ti) {
-  if (USE_24H) return ti.tm_hour;
+  if (cfg.clock_24h) return ti.tm_hour;
   int h = ti.tm_hour % 12;
   return h == 0 ? 12 : h;
 }
@@ -54,7 +54,7 @@ void drawClock(int yOff, uint32_t now) {
   }
 
   char hh[4], mm[4];
-  snprintf(hh, sizeof(hh), USE_24H ? "%02d" : "%d", displayHour(ti));
+  snprintf(hh, sizeof(hh), cfg.clock_24h ? "%02d" : "%d", displayHour(ti));
   snprintf(mm, sizeof(mm), "%02d", ti.tm_min);
   u8g2.setFont(u8g2_font_logisoso32_tn);
   int wH = u8g2.getStrWidth(hh), wC = u8g2.getStrWidth(":"), wM = u8g2.getStrWidth(mm);
@@ -69,7 +69,7 @@ void drawClock(int yOff, uint32_t now) {
   u8g2.setFont(u8g2_font_6x10_tf);
   snprintf(buf, sizeof(buf), "%02d", ti.tm_sec);
   u8g2.drawStr(rx, base - 22, buf);
-  if (!USE_24H) u8g2.drawStr(rx, base, ti.tm_hour < 12 ? "AM" : "PM");
+  if (!cfg.clock_24h) u8g2.drawStr(rx, base, ti.tm_hour < 12 ? "AM" : "PM");
 
   int by = 56 + sy + yOff;
   for (int i = 0; i <= 118; i += 20) u8g2.drawPixel(5 + sx + i, by + 3);
@@ -86,7 +86,7 @@ void drawMiniTime() {
   struct tm ti;
   if (!nowTm(ti)) return;
   char buf[8];
-  snprintf(buf, sizeof(buf), USE_24H ? "%02d:%02d" : "%d:%02d", displayHour(ti), ti.tm_min);
+  snprintf(buf, sizeof(buf), cfg.clock_24h ? "%02d:%02d" : "%d:%02d", displayHour(ti), ti.tm_min);
   u8g2.setFont(u8g2_font_5x7_tf);
   u8g2.drawStr(4 + (ti.tm_min % 5) * 2, 8, buf);
 }
@@ -94,9 +94,9 @@ void drawMiniTime() {
 // ---------------- Attention + dimming ----------------
 static Attn computeAttention(uint32_t now) {
   uint32_t idle = now - lastInteraction;
-  if (idle < IDLE_AFTER_MS) return AT_ACTIVE;
+  if (idle < (uint32_t)cfg.idle_s * 1000UL) return AT_ACTIVE;
   if (isNight()) return AT_NIGHT;
-  if (idle >= CLOCK_AFTER_MS && timeValid()) return AT_CLOCK;
+  if (idle >= (uint32_t)cfg.clock_s * 1000UL && timeValid()) return AT_CLOCK;
   return AT_IDLE;
 }
 
@@ -104,20 +104,20 @@ void updateAttention(uint32_t now) {
   Attn a = computeAttention(now);
   if (a != attention) {
     Serial.printf("attention: %s\n", ATTN_NAMES[a]);
-    if (a == AT_IDLE) nextPeek = now + PEEK_EVERY_MS;
+    if (a == AT_IDLE) nextPeek = now + (uint32_t)cfg.peek_s * 1000UL;
     attention = a;
   }
 
   if (attention == AT_IDLE && timeValid() && now >= nextPeek) {
     clockShowUntil = now + PEEK_MS;
-    nextPeek = now + PEEK_EVERY_MS;
+    nextPeek = now + (uint32_t)cfg.peek_s * 1000UL;
   }
 
   static int lastChimeHour = -1;
   struct tm ti;
   if (nowTm(ti) && ti.tm_min == 0 && ti.tm_hour != lastChimeHour) {
     lastChimeHour = ti.tm_hour;
-    if (attention == AT_IDLE || attention == AT_CLOCK) {
+    if (cfg.chime && (attention == AT_IDLE || attention == AT_CLOCK)) {
       chimeUntil = now + CHIME_MS;
       clockShowUntil = now + CHIME_MS;
       Serial.println("clock: hourly chime");
@@ -126,14 +126,14 @@ void updateAttention(uint32_t now) {
 
   bool wantClock = timeValid() && attention != AT_NIGHT &&
                    (attention == AT_CLOCK || now < clockShowUntil);
-  float step = FRAME_MS / 600.0f;
+  float step = frameMs() / 600.0f;
   clockK = wantClock ? fminf(1.0f, clockK + step) : fmaxf(0.0f, clockK - step);
 
-  uint8_t target = BRIGHT_ACTIVE;
-  if (attention == AT_IDLE)  target = BRIGHT_IDLE;
-  if (attention == AT_CLOCK) target = BRIGHT_CLOCK;
-  if (attention == AT_NIGHT) target = BRIGHT_NIGHT;
-  if (now < chimeUntil && target < BRIGHT_IDLE) target = BRIGHT_IDLE;
+  uint8_t target = cfg.bright;
+  if (attention == AT_IDLE)  target = cfg.bright_idle;
+  if (attention == AT_CLOCK) target = cfg.bright_clock;
+  if (attention == AT_NIGHT) target = cfg.bright_night;
+  if (now < chimeUntil && target < cfg.bright_idle) target = cfg.bright_idle;
   contrastNow = approach(contrastNow, target, target > contrastNow ? 0.3f : 0.04f);
   uint8_t c = (uint8_t)(contrastNow + 0.5f);
   if (c != contrastSent) { u8g2.setContrast(c); contrastSent = c; }

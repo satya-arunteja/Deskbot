@@ -1,0 +1,93 @@
+// settings.cpp - one table of every tunable value.
+// Change any value over Serial:  config | get <key> | set <key> <value> | config reset
+// Values are saved in flash (NVS) and survive reboots and updates.
+#include "deskbot.h"
+#include <Preferences.h>
+
+Config cfg;
+static Preferences prefs;
+
+struct Setting {
+  const char* key;      // max 15 characters (NVS limit)
+  int32_t*    val;
+  int32_t     def, lo, hi;
+  const char* help;
+};
+
+static const Setting SETTINGS[] = {
+  // attention + clock
+  { "idle_s",       &cfg.idle_s,       60,   10, 3600, "seconds untouched before calm/dim" },
+  { "clock_s",      &cfg.clock_s,     300,   30, 7200, "seconds untouched before clock view" },
+  { "peek_s",       &cfg.peek_s,       45,   10,  600, "idle: peek at the time every N s" },
+  { "clock_24h",    &cfg.clock_24h,     0,    0,    1, "1 = 24-hour clock" },
+  { "chime",        &cfg.chime,         1,    0,    1, "1 = hourly chime" },
+  { "night_on",     &cfg.night_on,     23,    0,   23, "night mode starts (hour)" },
+  { "night_off",    &cfg.night_off,     7,    0,   23, "night mode ends (hour)" },
+  { "quiet_on",     &cfg.quiet_on,     23,    0,   23, "quiet hours start (hour)" },
+  { "quiet_off",    &cfg.quiet_off,     7,    0,   23, "quiet hours end (hour)" },
+  // brightness (OLED contrast 1-255)
+  { "bright",       &cfg.bright,      255,    1,  255, "active brightness" },
+  { "bright_idle",  &cfg.bright_idle, 110,    1,  255, "idle brightness" },
+  { "bright_clock", &cfg.bright_clock, 45,    1,  255, "clock-mode brightness" },
+  { "bright_night", &cfg.bright_night,  6,    1,  255, "night brightness" },
+  // behaviour
+  { "hi_intro",     &cfg.hi_intro,      1,    0,    1, "1 = paw waves Hi at power-on" },
+  { "fps",          &cfg.fps,          30,   10,   60, "animation frames per second" },
+};
+static const int SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]);
+
+static const Setting* findSetting(const char* key) {
+  for (int i = 0; i < SETTING_COUNT; i++)
+    if (!strcmp(SETTINGS[i].key, key)) return &SETTINGS[i];
+  return nullptr;
+}
+
+void loadSettings() {
+  prefs.begin("cfg", true);
+  for (int i = 0; i < SETTING_COUNT; i++) {
+    const Setting& s = SETTINGS[i];
+    int32_t v = prefs.isKey(s.key) ? prefs.getInt(s.key, s.def) : s.def;
+    *s.val = constrain(v, s.lo, s.hi);
+  }
+  prefs.end();
+}
+
+bool setSetting(const char* key, int32_t value) {
+  const Setting* s = findSetting(key);
+  if (!s) return false;
+  *s->val = constrain(value, s->lo, s->hi);
+  prefs.begin("cfg", false);
+  prefs.putInt(s->key, *s->val);
+  prefs.end();
+  return true;
+}
+
+bool getSetting(const char* key, int32_t& out) {
+  const Setting* s = findSetting(key);
+  if (!s) return false;
+  out = *s->val;
+  return true;
+}
+
+void resetSettings() {
+  prefs.begin("cfg", false);
+  prefs.clear();
+  prefs.end();
+  loadSettings();
+}
+
+void printSettings() {
+  Serial.println("settings (set <key> <value>):");
+  for (int i = 0; i < SETTING_COUNT; i++) {
+    const Setting& s = SETTINGS[i];
+    Serial.printf("  %-13s = %-5ld (default %ld, %ld..%ld)  %s\n", s.key, (long)*s.val,
+                  (long)s.def, (long)s.lo, (long)s.hi, s.help);
+  }
+}
+
+// true if hour h is inside the window [on, off) - works across midnight
+bool inHourWindow(int h, int on, int off) {
+  if (on == off) return false;
+  if (on < off) return h >= on && h < off;
+  return h >= on || h < off;
+}

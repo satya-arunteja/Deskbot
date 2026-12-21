@@ -3,13 +3,15 @@
 #include <SPI.h>
 
 uint32_t fpsValue = 0;
-static uint32_t lastFrame = 0, fpsFrames = 0, fpsLast = 0;
+static uint32_t lastFrame = 0, fpsFrames = 0, fpsLast = 0, totalFrames = 0;
 
 void setup();
 void loop();
 
 void setup() {
   Serial.begin(115200);
+  loadSettings();
+  systemBoot();
   pinMode(PIN_BTN, INPUT_PULLUP);
   randomSeed(esp_random());
 
@@ -31,14 +33,17 @@ void loop() {
   readSerial();
   handleNetwork();
 
-  if (now - lastFrame >= FRAME_MS) {
-    lastFrame = (now - lastFrame > 200) ? now : lastFrame + FRAME_MS;
+  uint32_t fm = frameMs();
+  if (now - lastFrame >= fm) {
+    lastFrame = (now - lastFrame > 200) ? now : lastFrame + fm;
     updateFace(now);
     if (!asleep) {
       if (scene == SC_FACE) updateAttention(now);
       render(now);
       fpsFrames++;
     }
+    totalFrames++;
+    systemTick(now, totalFrames);
   }
   if (now - fpsLast >= 1000) { fpsValue = fpsFrames; fpsFrames = 0; fpsLast = now; }
 }

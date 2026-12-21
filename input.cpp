@@ -80,6 +80,7 @@ static void printHelp() {
   Serial.println("  clock | time               (show clock / print time)");
   Serial.println("  test idle | test clock | test night   (skip the waiting)");
   Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
+  Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
 }
 
 static void handleCommand(char* cmd) {
@@ -111,9 +112,25 @@ static void handleCommand(char* cmd) {
       Serial.printf("time: %s\n", b);
     } else Serial.println("time: not synced yet (needs Wi-Fi)");
   }
-  else if (!strcmp(cmd, "test idle"))  { lastInteraction = millis() - IDLE_AFTER_MS;  Serial.println("test: idle"); }
-  else if (!strcmp(cmd, "test clock")) { lastInteraction = millis() - CLOCK_AFTER_MS; Serial.println("test: clock"); }
-  else if (!strcmp(cmd, "test night")) { forceNight = true; lastInteraction = millis() - IDLE_AFTER_MS; Serial.println("test: night"); }
+  else if (!strcmp(cmd, "test idle"))  { lastInteraction = millis() - cfg.idle_s * 1000UL;  Serial.println("test: idle"); }
+  else if (!strcmp(cmd, "test clock")) { lastInteraction = millis() - cfg.clock_s * 1000UL; Serial.println("test: clock"); }
+  else if (!strcmp(cmd, "test night")) { forceNight = true; lastInteraction = millis() - cfg.idle_s * 1000UL; Serial.println("test: night"); }
+  else if (!strcmp(cmd, "status"))       printStatus();
+  else if (!strcmp(cmd, "config"))       printSettings();
+  else if (!strcmp(cmd, "config reset")) { resetSettings(); Serial.println("config: back to defaults"); }
+  else if (!strcmp(cmd, "reboot"))       { Serial.println("rebooting..."); delay(100); ESP.restart(); }
+  else if (!strncmp(cmd, "get ", 4)) {
+    int32_t v;
+    if (getSetting(cmd + 4, v)) Serial.printf("%s = %ld\n", cmd + 4, (long)v);
+    else Serial.println("unknown key - type 'config'");
+  }
+  else if (!strncmp(cmd, "set ", 4)) {
+    char key[24]; long v;
+    if (sscanf(cmd + 4, "%23s %ld", key, &v) == 2 && setSetting(key, v)) {
+      int32_t now; getSetting(key, now);
+      Serial.printf("%s = %ld (saved)\n", key, (long)now);
+    } else Serial.println("usage: set <key> <value>  - type 'config' for keys");
+  }
   else if (!strcmp(cmd, "sleep"))  goToSleep();
   else if (!strcmp(cmd, "wake"))   wakeUp();
   else if (!strcmp(cmd, "replay")) {

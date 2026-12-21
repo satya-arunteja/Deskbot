@@ -6,7 +6,10 @@
 #include <time.h>
 #include "secrets.h"
 
-#define FW_VERSION "0.2.0"
+#define FW_VERSION "0.3.0"
+
+// Set to 1 only to test OTA rollback: the firmware restarts before confirming itself.
+#define SIMULATE_BAD_UPDATE 0
 
 // ---------------- Hardware ----------------
 #define PIN_CLK 18
@@ -18,20 +21,23 @@
 
 extern U8G2_SSD1309_128X64_NONAME0_F_4W_HW_SPI u8g2;
 
-// ---------------- Clock & attention settings ----------------
-constexpr bool     USE_24H        = false;
+// ---------------- Fixed settings ----------------
 constexpr const char* TZ_INFO     = "IST-5:30";
-constexpr uint32_t IDLE_AFTER_MS  = 60UL * 1000;
-constexpr uint32_t CLOCK_AFTER_MS = 5UL * 60 * 1000;
-constexpr uint32_t PEEK_EVERY_MS  = 45UL * 1000;
 constexpr uint32_t PEEK_MS        = 5000;
 constexpr uint32_t SHOW_CLOCK_MS  = 6000;
 constexpr uint32_t CHIME_MS       = 8000;
-constexpr uint8_t  NIGHT_START_H  = 23, NIGHT_END_H = 7;
-constexpr uint8_t  BRIGHT_ACTIVE  = 255, BRIGHT_IDLE = 110, BRIGHT_CLOCK = 45, BRIGHT_NIGHT = 6;
+
+// ---------------- Tunable settings (settings.cpp, editable over Serial) ----------------
+struct Config {
+  int32_t idle_s, clock_s, peek_s, clock_24h, chime;
+  int32_t night_on, night_off, quiet_on, quiet_off;
+  int32_t bright, bright_idle, bright_clock, bright_night;
+  int32_t hi_intro, fps;
+};
+extern Config cfg;
+inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
 
 // ---------------- Timing (ms) ----------------
-constexpr uint32_t FRAME_MS        = 33;
 constexpr uint32_t BLINK_MS        = 160;
 constexpr uint32_t WAKE_MS         = 1300;
 constexpr uint32_t WIFI_TIMEOUT_MS = 10000;
@@ -144,3 +150,16 @@ void wakeUp();
 // net.cpp - Wi-Fi, OTA, internet time
 void startNetwork();
 void handleNetwork();
+
+// settings.cpp - tunable values
+void loadSettings();
+bool setSetting(const char* key, int32_t value);
+bool getSetting(const char* key, int32_t& out);
+void resetSettings();
+void printSettings();
+bool inHourWindow(int h, int on, int off);
+
+// system.cpp - version, status, OTA self-test + rollback
+void systemBoot();
+void systemTick(uint32_t now, uint32_t frames);
+void printStatus();

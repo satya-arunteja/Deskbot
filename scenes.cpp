@@ -15,8 +15,8 @@ void goScene(Scene s) {
   sceneStart = millis();
   if (s != SC_WAKE) {
     openK = 1.0f;
-    u8g2.setContrast(255);
-    contrastNow = 255; contrastSent = 255;
+    u8g2.setContrast(cfg.bright);
+    contrastNow = cfg.bright; contrastSent = cfg.bright;
   }
   if (s == SC_FACE) lastInteraction = millis();
   Serial.printf("scene: %s\n", SCENE_NAMES[s]);
@@ -40,7 +40,7 @@ EyeShape sceneTarget(uint32_t now) {
     case SC_WAKE:
       openK = wakeOpen(t);
       glanceTX = 0; glanceTY = 0;
-      u8g2.setContrast(t < 420 ? (uint8_t)(t * 255 / 420) : 255);
+      u8g2.setContrast(t < 420 ? (uint8_t)(t * cfg.bright / 420) : cfg.bright);
       if (t >= WAKE_MS) {
         if (!fullIntro) goScene(SC_FACE);
         else goScene(wifiUp ? SC_WIFI_OK : SC_WIFI_SEARCH);
@@ -59,13 +59,13 @@ EyeShape sceneTarget(uint32_t now) {
         e = MOOD_SHAPES[HAPPY]; e.w = 24; e.h = 22; e.dy = 12; e.happyCut = 9;
       }
       glanceTX = 0; glanceTY = -2;
-      if (t > WIFI_OK_MS) goScene(SC_HI);
+      if (t > WIFI_OK_MS) goScene(cfg.hi_intro ? SC_HI : SC_FACE);
       break;
 
     case SC_WIFI_FAIL:
       e = MOOD_SHAPES[SAD]; e.dy = 12; e.h = 18;
       glanceTX = 0; glanceTY = -2;
-      if (t > WIFI_FAIL_MS) goScene(SC_HI);
+      if (t > WIFI_FAIL_MS) goScene(cfg.hi_intro ? SC_HI : SC_FACE);
       break;
 
     case SC_HI:
@@ -168,6 +168,10 @@ void render(uint32_t now) {
   } else {
     drawEyes(s);
     renderIntro(now, t, lx, rx, ey, hw, hh);
+    if (scene == SC_WAKE) {                       // firmware version, tiny, during wake-up
+      u8g2.setFont(u8g2_font_4x6_tf);
+      u8g2.drawStr(127 - u8g2.getStrWidth("v" FW_VERSION), 63, "v" FW_VERSION);
+    }
   }
   u8g2.sendBuffer();
 }
