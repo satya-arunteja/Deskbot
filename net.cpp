@@ -27,7 +27,7 @@ void startNetwork() {
 static void setupOTA() {
   ArduinoOTA.setHostname(HOSTNAME);
   ArduinoOTA.setPassword(OTA_PASSWORD);
-  ArduinoOTA.onStart([]() { Serial.println("ota: start"); drawMessage("Updating...", 0); });
+  ArduinoOTA.onStart([]() { brainSave(); Serial.println("ota: start"); drawMessage("Updating...", 0); });
   ArduinoOTA.onProgress([](unsigned int p, unsigned int t) { drawMessage("Updating...", p * 100 / t); });
   ArduinoOTA.onEnd([]() {
     Serial.println("ota: done, restarting");

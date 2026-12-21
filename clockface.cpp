@@ -117,14 +117,14 @@ void updateAttention(uint32_t now) {
   struct tm ti;
   if (nowTm(ti) && ti.tm_min == 0 && ti.tm_hour != lastChimeHour) {
     lastChimeHour = ti.tm_hour;
-    if (cfg.chime && (attention == AT_IDLE || attention == AT_CLOCK)) {
+    if (cfg.chime && !inQuiet() && (attention == AT_IDLE || attention == AT_CLOCK)) {
       chimeUntil = now + CHIME_MS;
       clockShowUntil = now + CHIME_MS;
       Serial.println("clock: hourly chime");
     }
   }
 
-  bool wantClock = timeValid() && attention != AT_NIGHT &&
+  bool wantClock = timeValid() && attention != AT_NIGHT && now >= seekUntil &&
                    (attention == AT_CLOCK || now < clockShowUntil);
   float step = frameMs() / 600.0f;
   clockK = wantClock ? fminf(1.0f, clockK + step) : fmaxf(0.0f, clockK - step);
@@ -133,7 +133,7 @@ void updateAttention(uint32_t now) {
   if (attention == AT_IDLE)  target = cfg.bright_idle;
   if (attention == AT_CLOCK) target = cfg.bright_clock;
   if (attention == AT_NIGHT) target = cfg.bright_night;
-  if (now < chimeUntil && target < cfg.bright_idle) target = cfg.bright_idle;
+  if ((now < chimeUntil || now < seekUntil) && target < cfg.bright_idle) target = cfg.bright_idle;
   contrastNow = approach(contrastNow, target, target > contrastNow ? 0.3f : 0.04f);
   uint8_t c = (uint8_t)(contrastNow + 0.5f);
   if (c != contrastSent) { u8g2.setContrast(c); contrastSent = c; }

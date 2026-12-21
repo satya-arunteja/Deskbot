@@ -6,7 +6,9 @@
 #include <time.h>
 #include "secrets.h"
 
-#define FW_VERSION "0.4.0"
+#define FW_VERSION "0.5.0"
+
+#define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
 // Set to 1 only to test OTA rollback: the firmware restarts before confirming itself.
 #define SIMULATE_BAD_UPDATE 0
@@ -33,6 +35,7 @@ struct Config {
   int32_t night_on, night_off, quiet_on, quiet_off;
   int32_t bright, bright_idle, bright_clock, bright_night;
   int32_t hi_intro, fps;
+  int32_t greet, welcome_h, seek_cap;
 };
 extern Config cfg;
 inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
@@ -53,6 +56,7 @@ enum Mood : uint8_t { NEUTRAL, HAPPY, SAD, SLEEPY, ANGRY, BORED, MOOD_COUNT };
 enum Scene : uint8_t { SC_WAKE, SC_WIFI_SEARCH, SC_WIFI_OK, SC_WIFI_FAIL, SC_HI, SC_FACE };
 enum Attn : uint8_t { AT_ACTIVE, AT_IDLE, AT_CLOCK, AT_NIGHT };
 enum : uint8_t { EV_TAP, EV_DTAP, EV_LONG };
+enum Greeting : uint8_t { GREET_NONE, GREET_MORNING, GREET_WELCOME, GREET_SLEEPY };
 
 struct EyeShape {
   float w, h, r;     // eye size and corner radius
@@ -121,7 +125,13 @@ extern int shakeX;
 extern float glanceX, glanceY, glanceTX, glanceTY;
 extern uint32_t nextGlance, nextBlink, blinkStart;
 extern bool blinking;
+// brain.cpp
+extern float energy, social, fun, affection, annoyance;
+extern uint32_t seekUntil;
+extern ExprId seekExpr;
 // scenes.cpp
+extern const char* hiText;
+extern bool hiPending;
 extern Scene scene;
 extern uint32_t sceneStart;
 extern bool fullIntro, sceneGlance;
@@ -158,7 +168,7 @@ void drawVein(float cx, float cy, float k);
 void drawCheck(int x, int y);
 void drawWifiIcon(float cx, float cy, int level, float k);
 void drawPaw(float px, float py, float ang);
-void drawHiBubble(int x, int y);
+void drawHiBubble(int x, int y, const char* text);
 void drawMessage(const char* msg, int pct);
 
 // face.cpp - expression engine, effects, idle life
@@ -207,6 +217,22 @@ bool getSetting(const char* key, int32_t& out);
 void resetSettings();
 void printSettings();
 bool inHourWindow(int h, int on, int off);
+
+// brain.cpp - needs, mood, memory, greetings, quiet hours
+void brainLoad();
+void brainSave();
+void brainReset();
+void brainTick(uint32_t now);
+Greeting brainOnInteraction(uint32_t now);
+void brainNoteShown(ExprId e);
+void brainManualMood();
+void brainOnGame(bool won);
+void brainOnPoke(uint8_t streak);
+void brainUnlockAll();
+uint8_t likeWeight(ExprId e);
+bool inQuiet();
+bool morningStarted(const struct tm& ti);
+void printBrain();
 
 // system.cpp - version, status, OTA self-test + rollback
 void systemBoot();

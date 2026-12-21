@@ -33,6 +33,9 @@ static const Setting SETTINGS[] = {
   // behaviour
   { "hi_intro",     &cfg.hi_intro,      1,    0,    1, "1 = paw waves Hi at power-on" },
   { "fps",          &cfg.fps,          30,   10,   60, "animation frames per second" },
+  { "greet",        &cfg.greet,         1,    0,    1, "1 = morning / welcome-back greetings" },
+  { "welcome_h",    &cfg.welcome_h,     2,    1,   24, "hours away before a welcome-back" },
+  { "seek_cap",     &cfg.seek_cap,      2,    0,    6, "max attention-seeking per hour (0 = never)" },
 };
 static const int SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]);
 

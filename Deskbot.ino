@@ -12,6 +12,7 @@ void setup() {
   Serial.begin(115200);
   loadSettings();
   systemBoot();
+  brainLoad();
   pinMode(PIN_BTN, INPUT_PULLUP);
   randomSeed(esp_random());
 
@@ -32,6 +33,7 @@ void loop() {
   pollButton();
   readSerial();
   handleNetwork();
+  brainTick(now);
 
   uint32_t fm = frameMs();
   if (now - lastFrame >= fm) {

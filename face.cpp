@@ -97,8 +97,6 @@ static uint8_t slideIdx = 0;
 static uint32_t slideNext = 0;
 
 // ---------------- Library helpers ----------------
-uint16_t daysTogether = 999;              // the behaviour brain (M3) will track real days
-
 bool exprUnlocked(ExprId e) {
   return EXPRS[e].unlockDay <= daysTogether;
 }
@@ -116,14 +114,22 @@ void listExprs() {
                   exprUnlocked((ExprId)i) ? "" : "  [locked]");
 }
 
-// Random pick from a list: skips locked ones and never repeats the last pick
+// Weighted random pick from a list: skips locked ones, never repeats the last pick,
+// and favours expressions you responded to before (brain memory).
 ExprId pickExpr(const ExprId* list, uint8_t n) {
   ExprId options[16];
+  uint16_t weights[16];
   uint8_t k = 0;
+  uint16_t total = 0;
   for (uint8_t i = 0; i < n && k < 16; i++)
-    if (exprUnlocked(list[i]) && (list[i] != lastPicked || n == 1)) options[k++] = list[i];
+    if (exprUnlocked(list[i]) && (list[i] != lastPicked || n == 1)) {
+      options[k] = list[i];
+      weights[k] = likeWeight(list[i]);
+      total += weights[k++];
+    }
   if (k == 0) return list[0];
-  lastPicked = options[random(k)];
+  int r = random(total);
+  for (uint8_t i = 0; i < k; i++) if ((r -= weights[i]) < 0) { lastPicked = options[i]; break; }
   return lastPicked;
 }
 
@@ -131,6 +137,7 @@ void playReaction(ExprId e, uint32_t ms) {
   reactionExpr = e;
   reactionUntil = millis() + ms;
   variantOf = E_COUNT;                     // force a fresh variant even for the same face
+  brainNoteShown(e);
 }
 
 void startSlideshow() { slideshow = true; slideIdx = 0; slideNext = 0; }
@@ -183,11 +190,12 @@ static void updateIdleLife(uint32_t now) {
         idleExpr = a.e;
         idleUntil = now + a.ms + random(-300, 400);
         variantOf = E_COUNT;
+        brainNoteShown(a.e);
         break;
       }
     }
   }
-  nextIdle = now + random(8000, 20000);
+  nextIdle = now + (inQuiet() ? random(20000, 45000) : random(8000, 20000));
 }
 
 // ---------------- Which expression the face shows (SC_FACE only) ----------------
@@ -204,6 +212,7 @@ EyeShape faceTarget(uint32_t now) {
     want = slideshow ? (ExprId)slideIdx : MOOD_BASE[mood];
   }
   else if (attention == AT_NIGHT)       want = E_SLEEPY;
+  else if (now < seekUntil)             want = seekExpr;
   else if (attention != AT_ACTIVE)      want = E_CALM;
   else if (now < reactionUntil)         want = reactionExpr;
   else if (now < idleUntil)             want = idleExpr;

@@ -4,6 +4,8 @@
 const char* const SCENE_NAMES[] = { "wake", "wifi-search", "wifi-ok", "wifi-fail", "hi", "face" };
 
 Scene scene = SC_WAKE;
+const char* hiText = "Hi!";
+bool hiPending = false;            // greet with the paw after waking from sleep
 uint32_t sceneStart = 0;
 bool fullIntro = true;
 bool sceneGlance = false;
@@ -41,7 +43,7 @@ EyeShape sceneTarget(uint32_t now) {
       glanceTX = 0; glanceTY = 0;
       u8g2.setContrast(t < 420 ? (uint8_t)(t * cfg.bright / 420) : cfg.bright);
       if (t >= WAKE_MS) {
-        if (!fullIntro) goScene(SC_FACE);
+        if (!fullIntro) { goScene(hiPending ? SC_HI : SC_FACE); hiPending = false; }
         else goScene(wifiUp ? SC_WIFI_OK : SC_WIFI_SEARCH);
       }
       break;
@@ -128,7 +130,7 @@ static void renderIntro(uint32_t now, uint32_t t, float lx, float rx, float ey, 
         drawArc(110, py, 62, 10, 24);
         drawArc(110, py, 68, 12, 20);
       }
-      if (t > 550 && t < HI_MS - 350) drawHiBubble(33, 0);
+      if (t > 550 && t < HI_MS - 350) drawHiBubble(33, 0, hiText);
       drawBlush((int)lx, (int)(ey + hh + 5));
       drawBlush((int)rx, (int)(ey + hh + 5));
       break;
