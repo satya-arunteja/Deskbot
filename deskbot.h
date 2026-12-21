@@ -12,7 +12,7 @@
 #define WEATHER_LON ""
 #endif
 
-#define FW_VERSION "0.7.0"
+#define FW_VERSION "1.0.0"
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -168,8 +168,10 @@ extern uint8_t contrastSent;
 extern bool forceNight;
 // input.cpp
 extern bool asleep;
-// net.cpp
+// net.cpp / wifisetup.cpp
 extern volatile bool wifiUp;
+extern volatile bool portalRequested;
+extern bool portalActive;
 // Deskbot.ino
 extern uint32_t fpsValue;
 
@@ -289,7 +291,15 @@ int sunriseMinutes();
 void drawWeatherIcon(int x, int y, uint8_t kind);
 void drawWeatherFx(uint32_t now);
 
+// wifisetup.cpp - phone setup page for Wi-Fi
+void startPortal();
+void portalLoop();
+void drawPortal();
+bool savedWifi(String& ssid, String& pass);
+void forgetWifi();
+
 // system.cpp - version, status, OTA self-test + rollback
+void noteLoopTime(uint32_t ms);
 void systemBoot();
 void systemTick(uint32_t now, uint32_t frames);
 void printStatus();

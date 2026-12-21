@@ -11,6 +11,10 @@
 extern "C" bool verifyRollbackLater() { return true; }
 
 static bool pendingVerify = false;
+static uint32_t loopMaxMs = 0, loopMaxShown = 0, nextHeapCheck = 0;
+
+// longest main-loop pass, to spot anything that blocks (shown in 'status')
+void noteLoopTime(uint32_t ms) { if (ms > loopMaxMs) loopMaxMs = ms; }
 static uint32_t frameCountAtBoot = 0;
 
 static const char* resetReasonText(esp_reset_reason_t r) {
@@ -42,6 +46,11 @@ void systemBoot() {
 
 // Called every frame. Confirms a new OTA firmware once it has proven itself.
 void systemTick(uint32_t now, uint32_t frames) {
+  if (now >= nextHeapCheck) {                          // memory watch: warn early, once a minute
+    nextHeapCheck = now + 60000;
+    if (ESP.getFreeHeap() < 30000) Serial.printf("warning: low memory, %u B free\n", ESP.getFreeHeap());
+    loopMaxShown = loopMaxMs; loopMaxMs = 0;
+  }
   if (!pendingVerify) return;
 #if SIMULATE_BAD_UPDATE
   if (now > 10000) { Serial.println("ota: SIMULATED bad firmware - restarting without confirming"); delay(100); esp_restart(); }
@@ -73,6 +82,7 @@ void printStatus() {
   else
     Serial.println("wifi:      not connected");
   Serial.printf("time:      %s\n", timeValid() ? "synced" : "not synced");
-  Serial.printf("fps:       %lu\n", (unsigned long)fpsValue);
+  Serial.printf("fps:       %lu   slowest loop (last min): %lu ms\n", (unsigned long)fpsValue,
+                (unsigned long)max(loopMaxShown, loopMaxMs));
   Serial.printf("attention: %s\n", ATTN_NAMES[attention]);
 }

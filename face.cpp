@@ -22,7 +22,7 @@ const Expression EXPRS[E_COUNT] = {
   { "laugh",       HAPPY,   { 30, 14, 0,  0, -2,  0,  0,  0,  0, 0, 0    }, ST_ARC_HAPPY, FX_BLUSH,                   FX_SPARKLE,               AN_BOUNCE,  true,  0 },
   { "love",        HAPPY,   { 26, 24, 0,  0, -1,  0,  0,  0,  0, 0, 0    }, ST_HEART,     FX_HEARTS,                  FX_BLUSH,                 AN_PULSE,   false, 3 },
   { "excited",     HAPPY,   { 26, 26, 0,  0, -2,  0,  0,  0,  0, 0, 0    }, ST_STAR,      FX_SPARKLE,                 FX_BLUSH,                 AN_BOUNCE,  true,  1 },
-  { "proud",       HAPPY,   { 28, 18, 6,  0, -2,  8,  0,  0,  6, 0, 0    }, ST_ROUND,     0,                          FX_SPARKLE,               AN_NONE,    false, 0 },
+  { "proud",       HAPPY,   { 28, 24, 8,  0, -2, 10,  0,  0, 10, 0, 0    }, ST_ROUND,     0,                          FX_SPARKLE,               AN_NONE,    false, 0 },
   { "giggle",      HAPPY,   { 24, 18, 0,  0,  0,  0,  0,  0,  0, 0, 0    }, ST_SQUEEZE,   FX_BLUSH,                   0,                        AN_SHAKE,   false, 0 },
   { "wink",        HAPPY,   { 26, 28, 7,  0, -1,  0,  0,  0,  0, 0, 0    }, ST_WINK,      0,                          FX_SPARKLE,               AN_NONE,    false, 0 },
   { "grateful",    HAPPY,   { 26, 12, 0,  0, -1,  0,  0,  0,  0, 0, 0    }, ST_ARC_HAPPY, FX_SPARKLE | FX_BLUSH,      0,                        AN_FLOAT,   false, 0 },
@@ -40,7 +40,7 @@ const Expression EXPRS[E_COUNT] = {
   { "sleeping",    SLEEPY,  { 26, 10, 0,  0,  6,  0,  0,  0,  0, 0, 0    }, ST_ARC_SLEEP, FX_BUBBLE,                  FX_ZZZ,                   AN_FLOAT,   false, 0 },
 
   { "angry",       ANGRY,   { 26, 24, 4,  0,  0,  0, 12,  0,  0, 0, 0    }, ST_ROUND,     FX_VEIN,                    0,                        AN_NONE,    false, 0 },
-  { "annoyed",     ANGRY,   { 28, 16, 4,  0,  0,  6,  4,  0,  0, 0, 0    }, ST_ROUND,     0,                          FX_VEIN,                  AN_NONE,    false, 0 },
+  { "annoyed",     ANGRY,   { 28, 20, 4,  0,  0,  5, 10,  0,  0, 3, 0    }, ST_ROUND,     0,                          FX_VEIN,                  AN_NONE,    false, 0 },
   { "furious",     ANGRY,   { 28, 22, 3,  0,  0,  0, 15,  0,  0, 0, 0    }, ST_ROUND,     FX_VEIN | FX_STEAM,         0,                        AN_SHAKE,   true,  0 },
   { "grumpy",      ANGRY,   { 26, 18, 4, 10,  2,  4,  8,  0,  0, 0, 0    }, ST_ROUND,     0,                          FX_PUFF,                  AN_NONE,    false, 0 },
 
@@ -90,6 +90,10 @@ static uint16_t vFx = 0;
 static EyeStyle shownStyle = ST_ROUND, pendingStyle = ST_ROUND;
 static uint32_t styleSwitchAt = 0;
 static AnimStyle shownAnim = AN_NONE;
+
+// burn-in protection: the whole face drifts 0-2 px every 2 minutes
+static int orbitX = 0, orbitY = 0;
+static uint32_t nextOrbit = 0;
 
 // slideshow for reviewing all expressions ("expr all")
 static bool slideshow = false;
@@ -372,9 +376,9 @@ void drawEyes(float scale, uint32_t now) {
   int w = (int)(s.w * (1.0f + 0.30f * pop) * pul);
   int h = (int)(s.h * (1.0f - 0.20f * pop) * pul);
   float aL = 1 - s.asym, aR = 1 + s.asym;          // one eye bigger
-  int cy = (int)(EYE_Y + s.dy + glanceY + ay);
-  int cxL = (int)(EYE_LX + s.dx + glanceX + ax) + shakeX;
-  int cxR = (int)(EYE_RX + s.dx + glanceX + ax) + shakeX;
+  int cy = (int)(EYE_Y + s.dy + glanceY + ay) + orbitY;
+  int cxL = (int)(EYE_LX + s.dx + glanceX + ax) + shakeX + orbitX;
+  int cxR = (int)(EYE_RX + s.dx + glanceX + ax) + shakeX + orbitX;
 
   EyeStyle st = (scene == SC_FACE) ? shownStyle : ST_ROUND;
   EyeStyle stL = st, stR = st;
@@ -403,8 +407,8 @@ static void drawMiniHeart(int x, int y) {
 
 void drawFx(uint16_t fx, uint32_t now) {
   if (!fx) return;
-  float lx = EYE_LX + cur.dx + glanceX, rx = EYE_RX + cur.dx + glanceX;
-  float ey = EYE_Y + cur.dy + glanceY, hw = cur.w / 2, hh = cur.h / 2;
+  float lx = EYE_LX + cur.dx + glanceX + orbitX, rx = EYE_RX + cur.dx + glanceX + orbitX;
+  float ey = EYE_Y + cur.dy + glanceY + orbitY, hw = cur.w / 2, hh = cur.h / 2;
 
   if (fx & FX_BLUSH) {
     drawBlush((int)lx, (int)(ey + hh + 6));
@@ -497,6 +501,13 @@ void drawFx(uint16_t fx, uint32_t now) {
 
 // ---------------- Per-frame update ----------------
 void updateFace(uint32_t now) {
+  if (now >= nextOrbit) {
+    static const int8_t OX[] = { 0, 2, 2, 0, -2, -2, -2, 0, 2 }, OY[] = { 0, 0, 1, 1, 1, 0, -1, -1, -1 };
+    static uint8_t step = 0;
+    step = (step + 1) % 9;
+    orbitX = OX[step]; orbitY = OY[step];
+    nextOrbit = now + 120000;
+  }
   EyeShape t = sceneTarget(now);
 
   // drawing style changes happen at the closed point of a quick blink

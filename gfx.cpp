@@ -114,7 +114,7 @@ void drawPaw(float px, float py, float ang) {
 void drawHiBubble(int x, int y, const char* text) {
   u8g2.setFont(u8g2_font_helvB10_tf);
   int w = u8g2.getStrWidth(text) + 10, h = 16;
-  if (x + w > 96) x = max(0, 96 - w);                // keep clear of the paw
+  if (x + w > 94) x = max(0, 94 - w);                // keep clear of the paw
   u8g2.drawRFrame(x, y, w, h, 4);
   u8g2.drawStr(x + 5, y + 13, text);
   u8g2.drawLine(x + w - 1, y + h - 5, x + w + 6, y + h - 1);

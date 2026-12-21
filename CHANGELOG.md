@@ -1,0 +1,39 @@
+# Changelog
+
+## v1.0.0 — M6 Polish
+- Wi-Fi setup from a phone: the bot opens "Deskbot-Setup" (password on screen), pick a network at 192.168.4.1; saved in flash. `wifi setup`, `wifi forget`, or Menu → Wi-Fi
+- Burn-in protection: the face drifts 0–2 px every 2 minutes (the clock already shifted)
+- Health: memory warning, slowest-loop time in `status`
+- Faces tuned: proud, annoyed. Greeting paw no longer overlaps the eyes
+
+## v0.7.0 — M5 Activities
+- Menu on long-press: Focus, Timer, Snake, Bricks, Stats
+- Focus timer (25/5 by default, `focus_min`, `break_min`), countdown timer with presets, stats screen
+- Self-playing Snake and Brick Breaker; the bot gloats on a new best and sulks on a bad run; plays by itself when bored
+- Weather + sunrise/sunset (Open-Meteo): weather moments, icon and temperature on the clock, morning starts at sunrise, calmer evenings
+
+## v0.6.0 — M4 Interactions
+- Gestures: tap, double, triple (peekaboo), long press, hold 2.5 s (sleep), rapid pokes
+- Mood-aware reactions (3+ per mood), poke escalation to annoyed/furious with a grumpy cool-down, petting, easter eggs
+
+## v0.5.0 — M3 Behaviour brain
+- Needs (energy, social, fun) drive the mood; affection grows slowly
+- Remembers which reactions you respond to and shows them more often
+- Morning and welcome-back greetings, days together (unlocks), quiet hours, limited attention-seeking
+- Saved in flash; `brain`, `brain reset`, `unlock all`
+
+## v0.4.0 — M2 Expression library
+- 40 expressions as data: 12 drawing styles, 16 effects, 7 motion styles
+- Variants so the same reaction never repeats exactly; anticipation and follow-through
+- Idle life (yawns, glances, winks, sighs); `expr list`, `expr <n|name>`, `expr all`
+
+## v0.3.0 — M1b Platform
+- One config table: `config`, `get`, `set`, `config reset` (saved in flash)
+- `status` report, version on boot, OTA self-test with automatic rollback
+- Partition scheme: Minimal SPIFFS (1.9 MB app with OTA)
+
+## v0.2.0 — M1a Modules
+- Firmware split into modules, no behaviour change
+
+## v0.1 — Foundation
+- Display, intro scenes, 5 moods, clock with auto-dimming, OTA, Git

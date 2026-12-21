@@ -98,6 +98,7 @@ static void printHelp() {
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
   Serial.println("  brain | brain save | brain reset | unlock all");
   Serial.println("  menu | focus | timer <min> | snake | bricks | stats | face | weather | weather now");
+  Serial.println("  wifi setup (phone setup page) | wifi forget");
 }
 
 static void handleCommand(char* cmd) {
@@ -153,6 +154,8 @@ static void handleCommand(char* cmd) {
     if (m > 0) startTimer(constrain(m, 1, 600));
     else { enterMode(MODE_TIMER); Serial.println("timer: tap the button to pick, double-tap to start"); }
   }
+  else if (!strcmp(cmd, "wifi setup"))   { portalRequested = true; }
+  else if (!strcmp(cmd, "wifi forget"))  forgetWifi();
   else if (!strcmp(cmd, "weather now"))  { weatherRefresh(); Serial.println("weather: refreshing..."); }
   else if (!strcmp(cmd, "weather")) {
     if (!weatherConfigured()) Serial.println("weather: off - add WEATHER_LAT / WEATHER_LON to secrets.h");

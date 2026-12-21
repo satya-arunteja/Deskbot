@@ -40,7 +40,7 @@ static void countFocusSession() {
 }
 
 // ---------------- Menu ----------------
-static const char* const MENU_ITEMS[] = { "Focus", "Timer", "Snake", "Bricks", "Stats", "Back" };
+static const char* const MENU_ITEMS[] = { "Focus", "Timer", "Snake", "Bricks", "Stats", "Wi-Fi", "Back" };
 static const uint8_t MENU_COUNT = COUNT_OF(MENU_ITEMS);
 static uint8_t menuIdx = 0;
 
@@ -130,6 +130,7 @@ bool activityEvent(uint8_t e) {
           case 2: enterMode(MODE_SNAKE);  break;
           case 3: enterMode(MODE_BRICKS); break;
           case 4: enterMode(MODE_STATS);  break;
+          case 5: exitToFace(E_COUNT, 0); portalRequested = true; break;
           default: exitToFace(E_COUNT, 0); break;
         }
       }
@@ -249,7 +250,7 @@ static void drawMiniEyes(int x, int y, bool closed) {
 static void drawBar(uint32_t total, uint32_t left) {
   u8g2.drawFrame(8, 56, 112, 5);
   uint32_t done = total > left ? total - left : 0;
-  u8g2.drawBox(9, 57, (int)(110UL * done / max(total, 1UL)), 3);
+  u8g2.drawBox(9, 57, (int)(110UL * done / max(total, (uint32_t)1)), 3);
 }
 
 void renderMode(uint32_t now) {

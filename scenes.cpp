@@ -71,7 +71,7 @@ EyeShape sceneTarget(uint32_t now) {
 
     case SC_HI:
       e = EXPRS[E_HAPPY].shape;
-      e.dx = (t > HI_MS - 400) ? 0 : -18;
+      e.dx = (t > HI_MS - 400) ? 0 : -21;
       glanceTX = 0; glanceTY = 0;
       if (t > HI_MS) goScene(SC_FACE);
       break;
@@ -123,14 +123,14 @@ static void renderIntro(uint32_t now, uint32_t t, float lx, float rx, float ey, 
       bool waving = (t > 450 && t < HI_MS - 400);
       float phase = (t > 450) ? (t - 450) * 0.001f * 2.2f * TWO_PI : 0;
       float ang = waving ? 0.35f * sinf(phase) : 0;
-      drawPaw(110, py, ang);
+      drawPaw(115, py, ang);
       if (waving && fabsf(cosf(phase)) > 0.6f) {
-        drawArc(110, py, 62, -24, -10);
-        drawArc(110, py, 68, -20, -12);
-        drawArc(110, py, 62, 10, 24);
-        drawArc(110, py, 68, 12, 20);
+        drawArc(115, py, 62, -24, -10);
+        drawArc(115, py, 68, -20, -12);
+        drawArc(115, py, 62, 10, 24);
+        drawArc(115, py, 68, 12, 20);
       }
-      if (t > 550 && t < HI_MS - 350) drawHiBubble(33, 0, hiText);
+      if (t > 550 && t < HI_MS - 350) drawHiBubble(30, 0, hiText);
       drawBlush((int)lx, (int)(ey + hh + 5));
       drawBlush((int)rx, (int)(ey + hh + 5));
       break;
@@ -147,7 +147,9 @@ void render(uint32_t now) {
 
   u8g2.clearBuffer();
 
-  if (scene == SC_FACE && mode != MODE_FACE) {
+  if (portalActive) {
+    drawPortal();
+  } else if (scene == SC_FACE && mode != MODE_FACE) {
     renderMode(now);
   } else if (scene == SC_FACE) {
     if (clockK <= 0.4f) {

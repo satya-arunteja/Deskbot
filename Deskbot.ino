@@ -32,6 +32,9 @@ void setup() {
 void loop() {
   uint32_t now = millis();
 
+  if (portalRequested && !portalActive) { portalRequested = false; mode = MODE_FACE; u8g2.setPowerSave(0); u8g2.setContrast(cfg.bright); asleep = false; startPortal(); }
+  portalLoop();
+
   pollButton();
   readSerial();
   handleNetwork();
@@ -45,7 +48,7 @@ void loop() {
     lastFrame = (now - lastFrame > 200) ? now : lastFrame + fm;
     updateFace(now);
     if (!asleep) {
-      if (scene == SC_FACE) updateAttention(now);
+      if (scene == SC_FACE && !portalActive) updateAttention(now);
       render(now);
       fpsFrames++;
     }
@@ -53,4 +56,5 @@ void loop() {
     systemTick(now, totalFrames);
   }
   if (now - fpsLast >= 1000) { fpsValue = fpsFrames; fpsFrames = 0; fpsLast = now; }
+  noteLoopTime(millis() - now);
 }

@@ -5,17 +5,22 @@
 #include <ArduinoOTA.h>
 
 volatile bool wifiUp = false;
+volatile bool portalRequested = false;
 static WiFiMulti wifiMulti;
 static bool otaReady = false, wifiWasUp = false;
 
 static void wifiTask(void*) {
   WiFi.setHostname(HOSTNAME);
   WiFi.mode(WIFI_STA);
-  wifiMulti.addAP(WIFI1_SSID, WIFI1_PASS);
-  if (strlen(WIFI2_SSID) > 0) wifiMulti.addAP(WIFI2_SSID, WIFI2_PASS);
+  int networks = 0;
+  static String savedSsid, savedPass;                 // network saved from the phone setup page
+  if (savedWifi(savedSsid, savedPass)) { wifiMulti.addAP(savedSsid.c_str(), savedPass.c_str()); networks++; }
+  if (strlen(WIFI1_SSID) > 0) { wifiMulti.addAP(WIFI1_SSID, WIFI1_PASS); networks++; }
+  if (strlen(WIFI2_SSID) > 0) { wifiMulti.addAP(WIFI2_SSID, WIFI2_PASS); networks++; }
+  if (networks == 0) { Serial.println("wifi: no network known - opening setup page"); portalRequested = true; }
   for (;;) {
-    if (WiFi.status() != WL_CONNECTED) wifiMulti.run(8000);
-    wifiUp = (WiFi.status() == WL_CONNECTED);
+    if (!portalActive && networks > 0 && WiFi.status() != WL_CONNECTED) wifiMulti.run(8000);
+    wifiUp = !portalActive && (WiFi.status() == WL_CONNECTED);
     vTaskDelay(pdMS_TO_TICKS(1000));
   }
 }
