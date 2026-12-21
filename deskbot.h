@@ -6,7 +6,7 @@
 #include <time.h>
 #include "secrets.h"
 
-#define FW_VERSION "0.5.0"
+#define FW_VERSION "0.6.0"
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -55,7 +55,7 @@ constexpr float EYE_LX = 40, EYE_RX = 88, EYE_Y = 32;
 enum Mood : uint8_t { NEUTRAL, HAPPY, SAD, SLEEPY, ANGRY, BORED, MOOD_COUNT };
 enum Scene : uint8_t { SC_WAKE, SC_WIFI_SEARCH, SC_WIFI_OK, SC_WIFI_FAIL, SC_HI, SC_FACE };
 enum Attn : uint8_t { AT_ACTIVE, AT_IDLE, AT_CLOCK, AT_NIGHT };
-enum : uint8_t { EV_TAP, EV_DTAP, EV_LONG };
+enum : uint8_t { EV_TAP, EV_DTAP, EV_TTAP, EV_POKES, EV_LONG, EV_HOLD };
 enum Greeting : uint8_t { GREET_NONE, GREET_MORNING, GREET_WELCOME, GREET_SLEEPY };
 
 struct EyeShape {
@@ -200,7 +200,7 @@ void drawMiniTime();
 void updateAttention(uint32_t now);
 
 // input.cpp - button, Serial commands, sleep
-void handleEvent(uint8_t e);
+void handleEvent(uint8_t e, uint8_t clicks = 1);
 void pollButton();
 void readSerial();
 void goToSleep();
@@ -233,6 +233,13 @@ uint8_t likeWeight(ExprId e);
 bool inQuiet();
 bool morningStarted(const struct tm& ti);
 void printBrain();
+
+// interact.cpp - gesture meanings, poke escalation, petting, easter eggs
+void onTap(uint32_t now, uint8_t clicks);
+void onDoubleTap(uint32_t now);
+void onTripleTap(uint32_t now);
+void onLongPress(uint32_t now);
+void interactTick(uint32_t now);
 
 // system.cpp - version, status, OTA self-test + rollback
 void systemBoot();

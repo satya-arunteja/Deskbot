@@ -23,7 +23,7 @@ void wakeUp() {
 }
 
 // ---------------- Events ----------------
-void handleEvent(uint8_t e) {
+void handleEvent(uint8_t e, uint8_t clicks) {
   uint32_t now = millis();
   Greeting g = brainOnInteraction(now);       // memory + greetings, before lastInteraction moves
   lastInteraction = now;
@@ -34,7 +34,7 @@ void handleEvent(uint8_t e) {
     wakeUp();
     return;
   }
-  if (cfg.greet && scene == SC_FACE && e != EV_LONG) {
+  if (cfg.greet && scene == SC_FACE && e != EV_HOLD) {
     if (g == GREET_MORNING) { hiText = "Morning!"; goScene(SC_HI); Serial.println("greet: good morning"); return; }
     if (g == GREET_WELCOME) { hiText = "Hey!"; goScene(SC_HI); Serial.println("greet: welcome back"); return; }
     if (g == GREET_SLEEPY && e == EV_TAP) { playReaction(E_YAWN, 2200); Serial.println("greet: quiet hours, sleepy"); return; }
@@ -42,25 +42,20 @@ void handleEvent(uint8_t e) {
   if (scene != SC_FACE) { goScene(SC_FACE); Serial.println("event: intro skipped"); return; }
   stopSlideshow();
   switch (e) {
-    case EV_TAP: {
-      static const ExprId TAP_REACTIONS[] = { E_HAPPY, E_JOY, E_GIGGLE, E_WINK, E_GRATEFUL };
-      if (clockK > 0.0f) { clockShowUntil = 0; Serial.println("event: tap -> back to face"); }
-      ExprId r = pickExpr(TAP_REACTIONS, COUNT_OF(TAP_REACTIONS));
-      playReaction(r, 1500 + random(-200, 400));
-      Serial.printf("event: tap -> %s\n", EXPRS[r].name);
-      break;
-    }
-    case EV_DTAP:
-      if (timeValid()) { clockShowUntil = millis() + SHOW_CLOCK_MS; Serial.println("event: double-tap -> show clock"); }
-      else Serial.println("event: double-tap -> time not synced yet");
-      break;
-    case EV_LONG:
-      Serial.println("event: long-press -> sleep");
+    case EV_TAP:   onTap(now, 1); break;
+    case EV_POKES: onTap(now, clicks); break;
+    case EV_DTAP:  onDoubleTap(now); break;
+    case EV_TTAP:  onTripleTap(now); break;
+    case EV_LONG:  onLongPress(now); break;
+    case EV_HOLD:
+      Serial.println("event: hold -> sleep");
       goToSleep();
       break;
   }
 }
 
+// BOOT button: debounced. 1/2/3 quick clicks = tap/double/triple, 4+ = pokes,
+// press 0.6-2.5 s = long press, hold 2.5 s = sleep.
 void pollButton() {
   static bool lastRaw = HIGH, stable = HIGH, longFired = false;
   static uint32_t lastChange = 0, pressStart = 0, lastRelease = 0;
@@ -72,14 +67,20 @@ void pollButton() {
   if (now - lastChange > 25 && raw != stable) {
     stable = raw;
     if (stable == LOW) { pressStart = now; longFired = false; }
-    else if (!longFired) { clicks++; lastRelease = now; }
+    else if (!longFired) {
+      if (now - pressStart >= 600) handleEvent(EV_LONG);   // released after a long press
+      else { clicks++; lastRelease = now; }
+    }
   }
-  if (stable == LOW && !longFired && now - pressStart > 600) {
+  if (stable == LOW && !longFired && now - pressStart > 2500) {
     longFired = true; clicks = 0;
-    handleEvent(EV_LONG);
+    handleEvent(EV_HOLD);
   }
   if (clicks > 0 && stable == HIGH && now - lastRelease > 300) {
-    handleEvent(clicks >= 2 ? EV_DTAP : EV_TAP);
+    if (clicks == 1)      handleEvent(EV_TAP);
+    else if (clicks == 2) handleEvent(EV_DTAP);
+    else if (clicks == 3) handleEvent(EV_TTAP);
+    else                  handleEvent(EV_POKES, clicks);
     clicks = 0;
   }
 }
@@ -88,7 +89,7 @@ void pollButton() {
 static void printHelp() {
   Serial.println("commands:");
   Serial.println("  mood neutral|happy|sad|sleepy|angry|bored");
-  Serial.println("  tap | dtap | long          (fake button gestures)");
+  Serial.println("  tap | dtap | ttap | long | hold | poke <n>   (fake button gestures)");
   Serial.println("  clock | time               (show clock / print time)");
   Serial.println("  test idle | test clock | test night   (skip the waiting)");
   Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
@@ -118,6 +119,12 @@ static void handleCommand(char* cmd) {
   else if (!strcmp(cmd, "tap"))    handleEvent(EV_TAP);
   else if (!strcmp(cmd, "dtap"))   handleEvent(EV_DTAP);
   else if (!strcmp(cmd, "long"))   handleEvent(EV_LONG);
+  else if (!strcmp(cmd, "ttap"))   handleEvent(EV_TTAP);
+  else if (!strcmp(cmd, "hold"))   handleEvent(EV_HOLD);
+  else if (!strncmp(cmd, "poke ", 5)) {
+    int n = constrain(atoi(cmd + 5), 1, 16);
+    handleEvent(n == 1 ? EV_TAP : n == 2 ? EV_DTAP : n == 3 ? EV_TTAP : EV_POKES, n);
+  }
   else if (!strcmp(cmd, "clock"))  handleEvent(EV_DTAP);
   else if (!strcmp(cmd, "time")) {
     struct tm ti;

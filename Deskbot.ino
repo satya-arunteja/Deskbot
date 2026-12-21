@@ -34,6 +34,7 @@ void loop() {
   readSerial();
   handleNetwork();
   brainTick(now);
+  interactTick(now);
 
   uint32_t fm = frameMs();
   if (now - lastFrame >= fm) {
