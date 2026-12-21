@@ -12,7 +12,7 @@
 #define WEATHER_LON ""
 #endif
 
-#define FW_VERSION "1.0.0"
+#define FW_VERSION "1.1.0"
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -43,6 +43,7 @@ struct Config {
   int32_t hi_intro, fps;
   int32_t greet, welcome_h, seek_cap;
   int32_t focus_min, break_min, self_play, weather, weather_min;
+  int32_t acts, music_s, music_ph, busy_ph, busy_on, busy_off;
 };
 extern Config cfg;
 inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
@@ -168,6 +169,8 @@ extern uint8_t contrastSent;
 extern bool forceNight;
 // input.cpp
 extern bool asleep;
+// acts.cpp
+extern float faceOffX, faceOffY;
 // net.cpp / wifisetup.cpp
 extern volatile bool wifiUp;
 extern volatile bool portalRequested;
@@ -297,6 +300,16 @@ void portalLoop();
 void drawPortal();
 bool savedWifi(String& ssid, String& pass);
 void forgetWifi();
+
+// acts.cpp - animated stories on the face (music act)
+bool actRunning();
+void actStartMusic(uint32_t now);
+void actStop();
+void actInterrupt(uint32_t now);
+bool actFace(uint32_t now, ExprId& want, uint16_t& fx);
+void actDraw(uint32_t now);
+void actTick(uint32_t now);
+void actStatus();
 
 // system.cpp - version, status, OTA self-test + rollback
 void noteLoopTime(uint32_t ms);

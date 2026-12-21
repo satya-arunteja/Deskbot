@@ -205,6 +205,7 @@ static void updateIdleLife(uint32_t now) {
 // ---------------- Which expression the face shows (SC_FACE only) ----------------
 EyeShape faceTarget(uint32_t now) {
   ExprId want;
+  uint16_t actFx = 0;
   if (slideshow) {
     if (now >= slideNext) {
       if (slideNext) slideIdx++;
@@ -214,6 +215,11 @@ EyeShape faceTarget(uint32_t now) {
       variantOf = E_COUNT;
     }
     want = slideshow ? (ExprId)slideIdx : MOOD_BASE[mood];
+  }
+  else if (actRunning() && actFace(now, want, actFx)) {
+    shownExpr = want; shownFx = actFx; shownAnim = AN_NONE;
+    sceneGlance = true;                                // the act decides where the eyes look
+    return EXPRS[want].shape;
   }
   else if (attention == AT_NIGHT)       want = E_SLEEPY;
   else if (now < seekUntil)             want = seekExpr;
@@ -376,9 +382,9 @@ void drawEyes(float scale, uint32_t now) {
   int w = (int)(s.w * (1.0f + 0.30f * pop) * pul);
   int h = (int)(s.h * (1.0f - 0.20f * pop) * pul);
   float aL = 1 - s.asym, aR = 1 + s.asym;          // one eye bigger
-  int cy = (int)(EYE_Y + s.dy + glanceY + ay) + orbitY;
-  int cxL = (int)(EYE_LX + s.dx + glanceX + ax) + shakeX + orbitX;
-  int cxR = (int)(EYE_RX + s.dx + glanceX + ax) + shakeX + orbitX;
+  int cy = (int)(EYE_Y + s.dy + glanceY + ay + faceOffY) + orbitY;
+  int cxL = (int)(EYE_LX + s.dx + glanceX + ax + faceOffX) + shakeX + orbitX;
+  int cxR = (int)(EYE_RX + s.dx + glanceX + ax + faceOffX) + shakeX + orbitX;
 
   EyeStyle st = (scene == SC_FACE) ? shownStyle : ST_ROUND;
   EyeStyle stL = st, stR = st;
@@ -407,8 +413,8 @@ static void drawMiniHeart(int x, int y) {
 
 void drawFx(uint16_t fx, uint32_t now) {
   if (!fx) return;
-  float lx = EYE_LX + cur.dx + glanceX + orbitX, rx = EYE_RX + cur.dx + glanceX + orbitX;
-  float ey = EYE_Y + cur.dy + glanceY + orbitY, hw = cur.w / 2, hh = cur.h / 2;
+  float lx = EYE_LX + cur.dx + glanceX + orbitX + faceOffX, rx = EYE_RX + cur.dx + glanceX + orbitX + faceOffX;
+  float ey = EYE_Y + cur.dy + glanceY + orbitY + faceOffY, hw = cur.w / 2, hh = cur.h / 2;
 
   if (fx & FX_BLUSH) {
     drawBlush((int)lx, (int)(ey + hh + 6));
@@ -524,13 +530,14 @@ void updateFace(uint32_t now) {
   if (key != lastKey) {
     bool big = (scene == SC_FACE) && EXPRS[shownExpr].big;
     popVel = big ? -0.28f : 0.3f;
+    if (actRunning()) popVel *= 0.4f;                 // during an act: quick, light changes
     lastKey = key;
   }
   popVel += -0.25f * pop;
   popVel *= 0.75f;
   pop += popVel;
 
-  const float k = 0.25f;
+  const float k = actRunning() ? 0.4f : 0.25f;      // acts switch faces faster
   cur.w        = approach(cur.w,        t.w,        k);
   cur.h        = approach(cur.h,        t.h,        k);
   cur.r        = approach(cur.r,        t.r,        k);

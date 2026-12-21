@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.0 — Acts: music
+- Act engine: step-by-step animated stories on the face, eyes that follow moving things, whole-face nod and sway, faster face changes during an act
+- Music act: the hand fetches the headset from the hidden right corner, puts it on, the bot nods to the beat with notes, then puts it back
+- Plays by itself in happy, neutral or bored moods; more often in the busy slot (15–17 h) and evenings, and in cloudy or rainy weather; never in quiet hours
+- A touch during the act ends it politely. Settings: `acts`, `music_s`, `music_ph`, `busy_ph`, `busy_on`, `busy_off`. Commands: `act`, `act music`, `act stop`
+
 ## v1.0.0 — M6 Polish
 - Wi-Fi setup from a phone: the bot opens "Deskbot-Setup" (password on screen), pick a network at 192.168.4.1; saved in flash. `wifi setup`, `wifi forget`, or Menu → Wi-Fi
 - Burn-in protection: the face drifts 0–2 px every 2 minutes (the clock already shifted)

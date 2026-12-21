@@ -25,6 +25,7 @@ void wakeUp() {
 // ---------------- Events ----------------
 void handleEvent(uint8_t e, uint8_t clicks) {
   uint32_t now = millis();
+  actInterrupt(now);                          // a touch politely ends an act
   Greeting g = brainOnInteraction(now);       // memory + greetings, before lastInteraction moves
   lastInteraction = now;
   forceNight = false;
@@ -96,6 +97,7 @@ static void printHelp() {
   Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
+  Serial.println("  act | act music | act stop");
   Serial.println("  brain | brain save | brain reset | unlock all");
   Serial.println("  menu | focus | timer <min> | snake | bricks | stats | face | weather | weather now");
   Serial.println("  wifi setup (phone setup page) | wifi forget");
@@ -156,6 +158,9 @@ static void handleCommand(char* cmd) {
   }
   else if (!strcmp(cmd, "wifi setup"))   { portalRequested = true; }
   else if (!strcmp(cmd, "wifi forget"))  forgetWifi();
+  else if (!strcmp(cmd, "act music"))    { if (scene != SC_FACE) goScene(SC_FACE); actStartMusic(millis()); }
+  else if (!strcmp(cmd, "act stop"))     { actStop(); Serial.println("act: stopped"); }
+  else if (!strcmp(cmd, "act"))          actStatus();
   else if (!strcmp(cmd, "weather now"))  { weatherRefresh(); Serial.println("weather: refreshing..."); }
   else if (!strcmp(cmd, "weather")) {
     if (!weatherConfigured()) Serial.println("weather: off - add WEATHER_LAT / WEATHER_LON to secrets.h");

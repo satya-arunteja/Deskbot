@@ -138,7 +138,7 @@ void updateAttention(uint32_t now) {
     }
   }
 
-  bool wantClock = timeValid() && attention != AT_NIGHT && now >= seekUntil &&
+  bool wantClock = timeValid() && attention != AT_NIGHT && now >= seekUntil && !actRunning() &&
                    (attention == AT_CLOCK || now < clockShowUntil);
   float step = frameMs() / 600.0f;
   clockK = wantClock ? fminf(1.0f, clockK + step) : fmaxf(0.0f, clockK - step);

@@ -42,6 +42,7 @@ void loop() {
   interactTick(now);
   activityTick(now);
   weatherTick(now);
+  actTick(now);
 
   uint32_t fm = frameMs();
   if (now - lastFrame >= fm) {

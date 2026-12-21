@@ -42,6 +42,13 @@ static const Setting SETTINGS[] = {
   { "self_play",    &cfg.self_play,     1,    0,    1, "1 = plays a game by itself when bored" },
   { "weather",      &cfg.weather,       1,    0,    1, "1 = weather reactions (needs location in secrets.h)" },
   { "weather_min",  &cfg.weather_min,  30,   10,  180, "minutes between weather updates" },
+  // acts (animated stories)
+  { "acts",         &cfg.acts,          1,    0,    1, "1 = bot plays acts by itself (music...)" },
+  { "music_s",      &cfg.music_s,      30,    5,  300, "seconds of listening in the music act" },
+  { "music_ph",     &cfg.music_ph,      1,    0,    6, "music acts per hour (normal hours)" },
+  { "busy_ph",      &cfg.busy_ph,       2,    0,    6, "music acts per hour (busy slot + evening)" },
+  { "busy_on",      &cfg.busy_on,      15,    0,   23, "busy slot starts (hour)" },
+  { "busy_off",     &cfg.busy_off,     17,    0,   23, "busy slot ends (hour)" },
 };
 static const int SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]);
 
