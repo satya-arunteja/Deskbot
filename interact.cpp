@@ -16,7 +16,6 @@ static const ExprId POKE_MEDIUM[] = { E_ANNOYED, E_POUT, E_GRUMPY, E_SKEPTICAL }
 static const ExprId POKE_HEAVY[]  = { E_FURIOUS, E_ANGRY };
 static const ExprId HUFF[]        = { E_GRUMPY, E_UNIMPRESSED, E_ANNOYED };
 static const ExprId PETTED[]      = { E_LOVE, E_GRATEFUL, E_JOY };
-static const ExprId HUGGED[]      = { E_GRATEFUL, E_LOVE, E_EMBARRASSED };
 
 static uint32_t tapTimes[16];
 static uint8_t tapHead = 0;
@@ -116,12 +115,6 @@ void onTripleTap(uint32_t now) {                         // peekaboo
   playReaction(E_SLEEPING, 900);
   peekabooAt = now + 900;
   Serial.println("react: triple-tap -> peekaboo");
-}
-
-void onLongPress(uint32_t now) {                         // a hug
-  react(HUGGED, COUNT_OF(HUGGED), 2500, "long press (hug)");
-  affection = fminf(100, affection + 0.5f);
-  petCount = 0;
 }
 
 // called from the main loop: second half of peekaboo

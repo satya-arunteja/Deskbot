@@ -34,7 +34,8 @@ void handleEvent(uint8_t e, uint8_t clicks) {
     wakeUp();
     return;
   }
-  if (cfg.greet && scene == SC_FACE && e != EV_HOLD) {
+  if (activityEvent(e)) return;                // menu / focus / timer / games handle their own input
+  if (cfg.greet && scene == SC_FACE && mode == MODE_FACE && e != EV_HOLD) {
     if (g == GREET_MORNING) { hiText = "Morning!"; goScene(SC_HI); Serial.println("greet: good morning"); return; }
     if (g == GREET_WELCOME) { hiText = "Hey!"; goScene(SC_HI); Serial.println("greet: welcome back"); return; }
     if (g == GREET_SLEEPY && e == EV_TAP) { playReaction(E_YAWN, 2200); Serial.println("greet: quiet hours, sleepy"); return; }
@@ -46,7 +47,7 @@ void handleEvent(uint8_t e, uint8_t clicks) {
     case EV_POKES: onTap(now, clicks); break;
     case EV_DTAP:  onDoubleTap(now); break;
     case EV_TTAP:  onTripleTap(now); break;
-    case EV_LONG:  onLongPress(now); break;
+    case EV_LONG:  enterMode(MODE_MENU); break;
     case EV_HOLD:
       Serial.println("event: hold -> sleep");
       goToSleep();
@@ -96,6 +97,7 @@ static void printHelp() {
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
   Serial.println("  brain | brain save | brain reset | unlock all");
+  Serial.println("  menu | focus | timer <min> | snake | bricks | stats | face | weather | weather now");
 }
 
 static void handleCommand(char* cmd) {
@@ -139,6 +141,26 @@ static void handleCommand(char* cmd) {
   else if (!strcmp(cmd, "test night")) { forceNight = true; lastInteraction = millis() - cfg.idle_s * 1000UL; Serial.println("test: night"); }
   else if (!strcmp(cmd, "status"))       printStatus();
   else if (!strcmp(cmd, "brain"))        printBrain();
+  else if (!strcmp(cmd, "menu"))         { if (scene != SC_FACE) goScene(SC_FACE); enterMode(MODE_MENU); }
+  else if (!strcmp(cmd, "focus"))        { if (scene != SC_FACE) goScene(SC_FACE); enterMode(MODE_FOCUS); }
+  else if (!strcmp(cmd, "snake"))        { if (scene != SC_FACE) goScene(SC_FACE); enterMode(MODE_SNAKE); }
+  else if (!strcmp(cmd, "bricks"))       { if (scene != SC_FACE) goScene(SC_FACE); enterMode(MODE_BRICKS); }
+  else if (!strcmp(cmd, "stats"))        { if (scene != SC_FACE) goScene(SC_FACE); enterMode(MODE_STATS); }
+  else if (!strcmp(cmd, "face"))         { mode = MODE_FACE; }
+  else if (!strncmp(cmd, "timer", 5)) {
+    if (scene != SC_FACE) goScene(SC_FACE);
+    int m = atoi(cmd + 5);
+    if (m > 0) startTimer(constrain(m, 1, 600));
+    else { enterMode(MODE_TIMER); Serial.println("timer: tap the button to pick, double-tap to start"); }
+  }
+  else if (!strcmp(cmd, "weather now"))  { weatherRefresh(); Serial.println("weather: refreshing..."); }
+  else if (!strcmp(cmd, "weather")) {
+    if (!weatherConfigured()) Serial.println("weather: off - add WEATHER_LAT / WEATHER_LON to secrets.h");
+    else if (!weather.valid) Serial.println("weather: no data yet");
+    else Serial.printf("weather: %.0f C, %s, %s, sunrise %02d:%02d, sunset %02d:%02d\n", weather.tempC,
+                       weatherName(weather.cat), weather.isDay ? "day" : "night",
+                       weather.sunriseMin / 60, weather.sunriseMin % 60, weather.sunsetMin / 60, weather.sunsetMin % 60);
+  }
   else if (!strcmp(cmd, "brain save"))   { brainSave(); Serial.println("brain: saved"); }
   else if (!strcmp(cmd, "brain reset"))  brainReset();
   else if (!strcmp(cmd, "unlock all"))   brainUnlockAll();

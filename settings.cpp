@@ -36,6 +36,12 @@ static const Setting SETTINGS[] = {
   { "greet",        &cfg.greet,         1,    0,    1, "1 = morning / welcome-back greetings" },
   { "welcome_h",    &cfg.welcome_h,     2,    1,   24, "hours away before a welcome-back" },
   { "seek_cap",     &cfg.seek_cap,      2,    0,    6, "max attention-seeking per hour (0 = never)" },
+  // activities
+  { "focus_min",    &cfg.focus_min,    25,    1,   90, "focus session length (min)" },
+  { "break_min",    &cfg.break_min,     5,    1,   30, "break length (min)" },
+  { "self_play",    &cfg.self_play,     1,    0,    1, "1 = plays a game by itself when bored" },
+  { "weather",      &cfg.weather,       1,    0,    1, "1 = weather reactions (needs location in secrets.h)" },
+  { "weather_min",  &cfg.weather_min,  30,   10,  180, "minutes between weather updates" },
 };
 static const int SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]);
 

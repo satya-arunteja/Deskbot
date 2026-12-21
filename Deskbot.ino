@@ -13,6 +13,7 @@ void setup() {
   loadSettings();
   systemBoot();
   brainLoad();
+  statsLoad();
   pinMode(PIN_BTN, INPUT_PULLUP);
   randomSeed(esp_random());
 
@@ -21,6 +22,7 @@ void setup() {
   u8g2.setContrast(0);
 
   startNetwork();
+  startWeather();
 
   nextBlink = WAKE_MS + 800;
   goScene(SC_WAKE);
@@ -35,6 +37,8 @@ void loop() {
   handleNetwork();
   brainTick(now);
   interactTick(now);
+  activityTick(now);
+  weatherTick(now);
 
   uint32_t fm = frameMs();
   if (now - lastFrame >= fm) {

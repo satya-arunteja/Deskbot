@@ -45,6 +45,11 @@ void drawClock(int yOff, uint32_t now) {
   strftime(buf, sizeof(buf), "%a %d %b", &ti);
   u8g2.setFont(u8g2_font_6x10_tf);
   u8g2.drawStr(3 + sx, 10 + sy + yOff, buf);
+  if (weather.valid) {                               // small weather icon + temperature
+    drawWeatherIcon(66 + sx, 2 + sy + yOff, weather.tempC >= 35 ? W_HOT : weather.cat);
+    snprintf(buf, sizeof(buf), "%d\xC2\xB0", (int)roundf(weather.tempC));
+    u8g2.drawUTF8(78 + sx, 10 + sy + yOff, buf);
+  }
 
   int eh = blinking ? 2 : 6;
   for (int i = 0; i < 2; i++) {
@@ -101,6 +106,15 @@ static Attn computeAttention(uint32_t now) {
 }
 
 void updateAttention(uint32_t now) {
+  uint8_t modeBright = activityBrightness();
+  if (modeBright) {                                  // in a menu, timer or game: stay awake
+    attention = AT_ACTIVE;
+    clockK = 0;
+    contrastNow = approach(contrastNow, modeBright, modeBright > contrastNow ? 0.3f : 0.04f);
+    uint8_t c = (uint8_t)(contrastNow + 0.5f);
+    if (c != contrastSent) { u8g2.setContrast(c); contrastSent = c; }
+    return;
+  }
   Attn a = computeAttention(now);
   if (a != attention) {
     Serial.printf("attention: %s\n", ATTN_NAMES[a]);
@@ -130,6 +144,7 @@ void updateAttention(uint32_t now) {
   clockK = wantClock ? fminf(1.0f, clockK + step) : fmaxf(0.0f, clockK - step);
 
   uint8_t target = cfg.bright;
+  if (attention == AT_ACTIVE && isEvening()) target = max(1, (int)cfg.bright * 80 / 100);   // calmer evenings
   if (attention == AT_IDLE)  target = cfg.bright_idle;
   if (attention == AT_CLOCK) target = cfg.bright_clock;
   if (attention == AT_NIGHT) target = cfg.bright_night;

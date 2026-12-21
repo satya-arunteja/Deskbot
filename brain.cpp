@@ -81,8 +81,11 @@ static uint32_t todayKey() {
 
 uint8_t likeWeight(ExprId e) { return 1 + likes[e] / 5; }
 
-// Morning has started once it is 06:00-11:59
-bool morningStarted(const struct tm& ti) { return ti.tm_hour >= 6 && ti.tm_hour < 12; }
+// Morning has started after sunrise (or 06:00 without weather data), until noon
+bool morningStarted(const struct tm& ti) {
+  int m = ti.tm_hour * 60 + ti.tm_min;
+  return m >= sunriseMinutes() && ti.tm_hour < 12;
+}
 
 static float clampNeed(float v) { return v < 0 ? 0 : (v > 100 ? 100 : v); }
 

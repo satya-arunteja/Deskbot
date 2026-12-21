@@ -5,8 +5,14 @@
 #include <U8g2lib.h>
 #include <time.h>
 #include "secrets.h"
+#ifndef WEATHER_LAT          // older secrets.h without a location: weather stays off
+#define WEATHER_LAT ""
+#endif
+#ifndef WEATHER_LON
+#define WEATHER_LON ""
+#endif
 
-#define FW_VERSION "0.6.0"
+#define FW_VERSION "0.7.0"
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -36,6 +42,7 @@ struct Config {
   int32_t bright, bright_idle, bright_clock, bright_night;
   int32_t hi_intro, fps;
   int32_t greet, welcome_h, seek_cap;
+  int32_t focus_min, break_min, self_play, weather, weather_min;
 };
 extern Config cfg;
 inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
@@ -57,6 +64,16 @@ enum Scene : uint8_t { SC_WAKE, SC_WIFI_SEARCH, SC_WIFI_OK, SC_WIFI_FAIL, SC_HI,
 enum Attn : uint8_t { AT_ACTIVE, AT_IDLE, AT_CLOCK, AT_NIGHT };
 enum : uint8_t { EV_TAP, EV_DTAP, EV_TTAP, EV_POKES, EV_LONG, EV_HOLD };
 enum Greeting : uint8_t { GREET_NONE, GREET_MORNING, GREET_WELCOME, GREET_SLEEPY };
+enum Mode : uint8_t { MODE_FACE, MODE_MENU, MODE_FOCUS, MODE_TIMER, MODE_SNAKE, MODE_BRICKS, MODE_STATS };
+enum WeatherKind : uint8_t { W_CLEAR, W_CLOUDY, W_FOG, W_RAIN, W_STORM, W_SNOW, W_HOT };
+struct Weather {
+  bool valid;
+  float tempC;
+  uint8_t cat;            // WeatherKind
+  bool isDay;
+  int16_t sunriseMin, sunsetMin;   // minutes after midnight
+  uint32_t fetchedAt;
+};
 
 struct EyeShape {
   float w, h, r;     // eye size and corner radius
@@ -125,6 +142,10 @@ extern int shakeX;
 extern float glanceX, glanceY, glanceTX, glanceTY;
 extern uint32_t nextGlance, nextBlink, blinkStart;
 extern bool blinking;
+// activities.cpp / weather.cpp
+extern Mode mode;
+extern const char* const MODE_NAMES[];
+extern Weather weather;
 // brain.cpp
 extern float energy, social, fun, affection, annoyance;
 extern uint32_t seekUntil;
@@ -238,8 +259,35 @@ void printBrain();
 void onTap(uint32_t now, uint8_t clicks);
 void onDoubleTap(uint32_t now);
 void onTripleTap(uint32_t now);
-void onLongPress(uint32_t now);
 void interactTick(uint32_t now);
+
+// activities.cpp - menu, focus, timer, stats, running games
+void statsLoad();
+void enterMode(Mode m);
+void startTimer(uint16_t minutes);
+bool activityEvent(uint8_t e);
+void activityTick(uint32_t now);
+uint8_t activityBrightness();
+void renderMode(uint32_t now);
+
+// games.cpp - self-playing Snake and Brick Breaker
+void snakeStart();
+int snakeTick(uint32_t now, int* score);
+void snakeDraw(uint32_t now);
+void bricksStart();
+int bricksTick(uint32_t now, int* score, int* event);
+void bricksDraw(uint32_t now);
+
+// weather.cpp - Open-Meteo weather + sunrise/sunset
+void startWeather();
+void weatherRefresh();
+void weatherTick(uint32_t now);
+bool weatherConfigured();
+const char* weatherName(uint8_t c);
+bool isEvening();
+int sunriseMinutes();
+void drawWeatherIcon(int x, int y, uint8_t kind);
+void drawWeatherFx(uint32_t now);
 
 // system.cpp - version, status, OTA self-test + rollback
 void systemBoot();

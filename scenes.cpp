@@ -147,12 +147,15 @@ void render(uint32_t now) {
 
   u8g2.clearBuffer();
 
-  if (scene == SC_FACE) {
+  if (scene == SC_FACE && mode != MODE_FACE) {
+    renderMode(now);
+  } else if (scene == SC_FACE) {
     if (clockK <= 0.4f) {
       float faceOpen = 1.0f - (clockK / 0.4f) * 0.95f;
       drawEyes(s * faceOpen, now);
       if (clockK < 0.02f) {
         drawFx(shownFx, now);
+        drawWeatherFx(now);
         if (attention == AT_NIGHT) drawMiniTime();
         if (now < toastUntil) {
           drawWifiIcon(116, 12, toastOk ? 3 : 0, 0.6f);
