@@ -92,7 +92,7 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
   <div class="card wide">
     <div class="face" id="face"><div class="eye"></div><div class="eye"></div></div>
     <div class="row" style="justify-content:space-between">
-      <div><div class="big-num" id="mood">-</div><div class="sub" id="expr">-</div></div>
+      <div><div class="big-num" id="mood">-</div><div class="sub" id="expr">-</div><div class="sub hide" id="song" style="color:var(--acc)"></div></div>
       <div style="text-align:right"><div class="big-num" id="temp">-</div><div class="sub" id="wx">weather</div></div>
     </div>
     <div class="stat"><span>Energy</span><span id="ve"></span></div><div class="bar"><i id="be"></i></div>
@@ -317,6 +317,7 @@ function show(){
   $('#mood').textContent=s.asleep?'asleep':s.mood;
   $('#expr').textContent=s.act!=='none'?'playing: '+s.act:(s.mode!=='face'?s.mode:s.expr);
   $('#face').className='face '+(s.asleep?'asleep':s.mood);
+  const m=s.music||{};$('#song').classList.toggle('hide',!(m.on||m.err));$('#song').textContent=m.err?'Spotify: '+m.err:(m.on?'\u266a '+(m.t||'')+(m.a?' \u2014 '+m.a:'')+' \u00b7 on Spotify':'');
   $('#temp').textContent=s.weather.ok?s.weather.t+'\u00b0':'-';$('#wx').textContent=s.weather.ok?s.weather.k:'no weather';
   for(const[k,id]of[['energy','e'],['social','s'],['fun','f']]){$('#b'+id).style.width=s[k]+'%';$('#v'+id).textContent=s[k];}
   $$('#moods .chip').forEach(c=>c.classList.toggle('sel',c.dataset.m===s.mood));

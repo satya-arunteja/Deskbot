@@ -227,6 +227,13 @@ void stateJson(JBuf& j) {
   j.kv("k", weather.valid ? WEATHER_WORDS[weather.cat] : "");
   j.raw("}");
   gameJson(j);
+  j.key("music"); j.raw("{");
+  j.kb("on", spotifyPlaying());
+  j.kb("set", spotifyConfigured());
+  j.kv("t", spotifyPlaying() ? spotifyTitle() : "");
+  j.kv("a", spotifyPlaying() ? spotifyArtist() : "");
+  j.kv("err", spotifyIssue());
+  j.raw("}");
   j.raw("}");
 }
 

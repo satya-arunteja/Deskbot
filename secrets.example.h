@@ -15,3 +15,8 @@
 // Weather (optional). Rounded coordinates, e.g. 1 decimal place. Leave "" to switch weather off.
 #define WEATHER_LAT  ""
 #define WEATHER_LON  ""
+
+// Spotify (optional, needs Spotify Premium). Run tools/spotify_token.py once on your laptop;
+// it prints these two lines (no client secret needed). Leave "" to switch Spotify off.
+#define SPOTIFY_CLIENT_ID      ""
+#define SPOTIFY_REFRESH_TOKEN  ""

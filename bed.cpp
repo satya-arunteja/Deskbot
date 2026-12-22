@@ -19,9 +19,10 @@ static bool wakePending = false, darkened = false;
 static Greeting pendingGreet = GREET_NONE;
 
 // where things end up
-static const float HEAD_X = 34, HEAD_Y = 31, HEAD_S = 0.42f;   // face on the pillow
-static const float BLANKET_L = 53;                              // blanket's left edge when tucked in
+static const float HEAD_X = 27, HEAD_Y = 33, HEAD_S = 0.30f;   // the face, small, on the pillow
+static const float BLANKET_L = 42;                              // blanket's left edge when tucked in (under the chin)
 
+static const float REST_X = 50, REST_Y = 41;                   // hand resting on the blanket
 static float smooth(float p) { p = clamp01(p); return p * p * (3 - 2 * p); }
 
 
@@ -88,10 +89,11 @@ void bedTouch(uint32_t now, Greeting g) {
   startWake(now);
 }
 
+// readable while it gets into bed or up again (even at night); dim once it's asleep
 uint8_t bedBrightness() {
-  if (!running || ph < B_SETTLE || ph > B_SLEEP) return 0;
-  if (millis() < peekUntil) return cfg.bright_idle;
-  return kind == BED_NAP ? cfg.bright_clock : cfg.bright_night;
+  if (!running) return 0;
+  if (ph != B_SLEEP || millis() < peekUntil) return max(cfg.bright_idle, (int32_t)60);
+  return kind == BED_NAP ? cfg.bright_clock : max(cfg.bright_night, (int32_t)4);
 }
 
 // ---------------- Pose for each moment ----------------
@@ -136,24 +138,27 @@ static void pose(uint32_t now, BedPose& o) {
       o.hand = true; o.hx = o.blanketL + 1; o.hy = 44;
       o.expr = E_DROWSY;
       break;
-    case B_SETTLE:
+    case B_SETTLE:                                            // hand comes to rest on the blanket
       o.bedX = 0; o.offX = HEAD_X - 64; o.offY = HEAD_Y - 32; o.scale = HEAD_S; o.blanketL = BLANKET_L;
-      o.hand = p < 0.5f; o.hx = BLANKET_L + 1; o.hy = lerpf(44, 80, p * 2);
+      o.hand = true; o.hx = lerpf(BLANKET_L + 1, REST_X, smooth(p)); o.hy = lerpf(44, REST_Y, smooth(p));
       o.expr = p < 0.5f ? E_DROWSY : E_SLEEPING;
       break;
     case B_SLEEP:
       o.bedX = 0; o.offX = HEAD_X - 64; o.offY = HEAD_Y - 32; o.scale = HEAD_S; o.blanketL = BLANKET_L;
+      o.hand = true; o.hx = REST_X; o.hy = REST_Y;
       o.expr = now < peekUntil ? E_DROWSY : E_SLEEPING;
       o.zzz = now >= peekUntil;
       break;
     case B_WAKE:                                              // eyes open, a little wriggle
       o.bedX = 0; o.offX = HEAD_X - 64; o.offY = HEAD_Y - 32; o.scale = HEAD_S;
       o.blanketL = BLANKET_L + 2 * sinf(t * 0.03f);
+      o.hand = true; o.hx = REST_X; o.hy = REST_Y - 2 * fabsf(sinf(t * 0.03f));
       o.expr = p < 0.4f ? E_DROWSY : E_SURPRISED;
       break;
-    case B_THROW:                                             // blanket off
+    case B_THROW:                                             // the hand throws the blanket off
       o.bedX = 0; o.offX = HEAD_X - 64; o.offY = HEAD_Y - 32; o.scale = HEAD_S;
       o.blanketL = lerpf(BLANKET_L, 150, p * p);
+      o.hand = p < 0.5f; o.hx = lerpf(REST_X, 90, p * 2); o.hy = REST_Y - 6 * sinf(PI * p * 2);
       o.expr = E_HAPPY;
       break;
     case B_RISE: {                                            // sits up, back to full size
@@ -215,49 +220,99 @@ bool bedFace(uint32_t now, ExprId& want, uint16_t& fx) {
   if (!running) return false;
   BedPose o; pose(now, o);
   want = o.expr; fx = 0;
+  if (ph == B_SLEEP && now < peekUntil) eyeOpenTL = 0.08f;       // night peek: one eye only
   faceOffX = o.offX; faceOffY = o.offY; faceScale = o.scale;
   glanceTX = o.lookX; glanceTY = o.lookY;
   return true;
 }
 
-// ---------------- Drawing ----------------
+// ---------------- Drawing (line art: outlines on black, like a night-time sketch) ----------------
+static void frameRR(int x, int y, int w, int h, int r) {       // 1 px rounded outline with a dark inside
+  fillRRect(x, y, w, h, r);
+  u8g2.setDrawColor(0); fillRRect(x + 1, y + 1, w - 2, h - 2, max(0, r - 1)); u8g2.setDrawColor(1);
+}
+
+static bool nightSky() {
+  if (kind == BED_NAP) return false;
+  struct tm ti;
+  if (!nowTm(ti)) return kind == BED_NIGHT;
+  return kind == BED_NIGHT || ti.tm_hour >= 19 || ti.tm_hour < cfg.night_off;
+}
+
+static void drawSky(uint32_t now) {
+  fillDisc(106, 12, 8);                                          // crescent moon
+  u8g2.setDrawColor(0); fillDisc(110, 9, 7); u8g2.setDrawColor(1);
+  static const int8_t SX[] = { 76, 90, 122, 96, 68, 120 }, SY[] = { 7, 17, 25, 3, 21, 6 };
+  for (int i = 0; i < 6; i++) {                                  // stars twinkle on their own beat
+    bool big = ((now / 700) + i * 3) % 5 != 0;
+    int x = SX[i], y = SY[i];
+    clipPx(x, y);
+    if (big) { clipPx(x - 1, y); clipPx(x + 1, y); clipPx(x, y - 1); clipPx(x, y + 1); }
+  }
+}
+
+// blanket: flat under the chin, a soft rise over the body, down to the feet
+static void drawBlanket(int ox, float L, float breath) {
+  if (L >= 127) return;
+  int x0 = (int)lroundf(L) + ox, x1 = ox + 117, base = 54;
+  int span = max(1, x1 - x0);
+  int top[128];
+  for (int x = 0; x < 128; x++) top[x] = 99;
+  for (int x = max(0, x0); x <= min(127, x1); x++) {
+    float q = (x - x0) / (float)span;
+    float body = 41 - 7 * sinf(PI * fminf(1, q * 1.25f)) - breath;   // shoulder rise
+    if (q > 0.8f) body += (q - 0.8f) / 0.2f * 6;                    // down toward the feet
+    top[x] = (int)lroundf(body);
+  }
+  u8g2.setDrawColor(0);
+  for (int x = max(0, x0); x <= min(127, x1); x++) clipLine(x, top[x], x, base);
+  u8g2.setDrawColor(1);
+  for (int x = max(0, x0); x < min(127, x1); x++) clipLine(x, top[x], x + 1, top[x + 1] < 99 ? top[x + 1] : top[x]);
+  if (x0 >= 0 && x0 < 128) clipLine(x0, top[x0], x0, base);        // edge under the chin
+  if (x1 >= 0 && x1 < 128) clipLine(x1, top[x1], x1, base);
+  for (int x = x0 + span * 45 / 100; x < x0 + span * 80 / 100; x++) clipPx(x, base - 3);   // fold line
+}
+
 static void drawBed(int ox, float blanketL, float breath) {
   if (ox >= 128) return;
-  fillRRect(ox + 16, 54, 4, 10, 1);                           // legs
-  fillRRect(ox + 115, 54, 4, 10, 1);
-  fillRRect(ox + 7, 29, 6, 31, 3);                            // headboard
-  fillRRect(ox + 120, 41, 5, 19, 2);                          // footboard
-  fillRRect(ox + 11, 47, 113, 8, 3);                          // mattress
-  u8g2.setDrawColor(0); fillRRect(ox + 16, 37, 32, 12, 6);    // pillow, with a dark rim
-  u8g2.setDrawColor(1); fillRRect(ox + 17, 38, 30, 10, 5);
-  if (blanketL < 127) {
-    int L = (int)lroundf(blanketL) + ox, top = 40 - (int)lroundf(breath);
-    u8g2.setDrawColor(0); fillRRect(L - 2, top - 2, 126 + ox - L + 4, 56 - top + 2, 6);
-    u8g2.setDrawColor(1); fillRRect(L, top, 124 + ox - L, 56 - top, 5);
-    u8g2.setDrawColor(0);
-    for (int x = L + 3; x < ox + 121; x++) clipPx(x, top + 3);   // fold line
-    for (int x = L + 7; x < ox + 120; x += 8) { clipPx(x, top + 8); clipPx(x + 1, top + 8); clipPx(x + 4, top + 11); }
-    u8g2.setDrawColor(1);
-  }
+  clipLine(max(0, ox - 128), 63, 127, 63);                        // floor (comes in with the bed)
+  frameRR(ox + 5, 32, 7, 31, 3);                                 // headboard post
+  frameRR(ox + 116, 42, 7, 21, 3);                               // foot post
+  frameRR(ox + 11, 46, 106, 9, 2);                               // mattress
+  clipLine(ox + 11, 58, ox + 116, 58);                           // bed frame
+  frameRR(ox + 13, 38, 26, 9, 4);                                // pillow
+  drawBlanket(ox, blanketL, breath);
 }
 
 static void drawZzz(uint32_t now) {
   for (int i = 0; i < 3; i++) {
-    float q = fmodf(now / 2400.0f + i / 3.0f, 1.0f);
-    int x = (int)(HEAD_X + 16 + q * 14), y = (int)(HEAD_Y - 6 - q * 18);
-    if (y < 2) continue;
-    drawZ(x, y, 2 + (int)(q * 3));
+    float q = fmodf(now / 2600.0f + i / 3.0f, 1.0f);
+    int x = (int)(HEAD_X + 12 + q * 16), y = (int)(HEAD_Y - 10 - q * 16);
+    if (y < 3) continue;
+    drawZ(x, y, 2 + (int)(q * 4));
   }
 }
 
 void bedDraw(uint32_t now) {
   if (!running) return;
   BedPose o; pose(now, o);
-  float breath = (ph == B_SLEEP) ? (sinf(now * 0.0021f) > 0 ? 1 : 0) : 0;
-  drawBed((int)lroundf(o.bedX), o.blanketL, breath);
-  if (o.bedX < 127) drawEyes(blinkScale(now), now);         // the bed was drawn over the face: eyes on top again
+  float breath = (ph == B_SLEEP) ? 0.5f + 0.5f * sinf(now * 0.0021f) : 0;
+  int ox = (int)lroundf(o.bedX);
+  if (nightSky() && ph >= B_GO && ph <= B_THROW) drawSky(now);
+  drawBed(ox, o.blanketL, breath);
+  // the bot's own rounded face outline shrinks with it onto the pillow, eyes inside
+  if (o.scale < 0.97f) {
+    float cx = 64 + o.offX, cy = 32 + o.offY;
+    int w = (int)lroundf(86 * o.scale + 2), h = (int)lroundf(44 * o.scale + 4);
+    frameRR((int)lroundf(cx - w / 2.0f), (int)lroundf(cy - h / 2.0f), w, h, max(3, h / 3));
+  }
+  if (ox < 127 || o.scale < 0.97f) drawEyes(blinkScale(now), now);   // eyes on top of the bed and the outline
   if (o.zzz) drawZzz(now);
-  if (o.hand) drawMitten((int)lroundf(o.hx), (int)lroundf(o.hy), -1);
+  if (o.hand) {
+    bool resting = ph >= B_SETTLE && ph <= B_WAKE;
+    if (resting) drawMittenSz((int)lroundf(o.hx), (int)lroundf(o.hy), -1, 11, 11);
+    else drawMitten((int)lroundf(o.hx), (int)lroundf(o.hy), -1);
+  }
 }
 
 // ---------------- When to go to bed ----------------

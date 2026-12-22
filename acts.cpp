@@ -10,6 +10,8 @@ enum ActId : uint8_t { ACT_NONE, ACT_MUSIC };
 static const char* const ACT_NAMES[] = { "none", "music" };
 static ActId act = ACT_NONE;
 static uint32_t actT0 = 0, lastMusic = 0, nextRoll = 0;
+static bool musicHold = false;              // Spotify: keep listening while your music plays
+static uint32_t spSnoozeUntil = 0, titleUntil = 0, titleTrack = 0;
 
 // ---------------- Clipped drawing (u8g2 coordinates are unsigned: negatives must not reach it) ----------------
 void clipSpan(int x0, int x1, int y) {
@@ -130,8 +132,8 @@ struct Pose {
 static float smooth(float p) { p = clamp01(p); return p * p * (3 - 2 * p); }
 static float lerp2(float a, float b, float p) { return a + (b - a) * p; }
 
-static void startTimeline() {
-  const uint32_t D[P_COUNT] = { 600, 800, 500, 700, 1300, 600, 600, (uint32_t)cfg.music_s * 1000UL, 700, 1000, 900 };
+static void startTimeline(uint32_t listenMs) {
+  const uint32_t D[P_COUNT] = { 600, 800, 500, 700, 1300, 600, 600, listenMs, 700, 1000, 900 };
   uint32_t t = 0;
   for (int i = 0; i < P_COUNT; i++) { t += D[i]; phaseEnd[i] = t; }
 }
@@ -200,7 +202,8 @@ static void musicPose(uint32_t t, Pose& o) {
       o.swayX = 2.0f * amp * sinf(TWO_PI * lt / (4.0f * BEAT_MS)); // slow sway over 4 beats
       o.headset = true; o.hs = { WORN_X, WORN_Y - 2, 1, 0, 0 };
       o.expr = E_JOY; o.fx = FX_BLUSH; o.lookX = 0; o.lookY = 0;
-      if (p > 0.45f && p < 0.56f) { o.expr = E_HAPPY; o.lookX = -6; o.lookY = -2; }   // opens eyes, looks around
+      bool lookAround = musicHold ? (lt % 40000) > 20000 && (lt % 40000) < 22500 : (p > 0.45f && p < 0.56f);
+      if (lookAround) { o.expr = E_HAPPY; o.lookX = -6; o.lookY = -2; }   // opens eyes, looks around
       break;
     }
     case P_RETURN:                                                 // hand comes back for the headset
@@ -231,17 +234,28 @@ void simTrace(uint32_t t, bool hand, float hx, float hy, bool hs, float cx, floa
 bool actRunning() { return act != ACT_NONE || bedRunning(); }
 
 void actStartMusic(uint32_t now) {
-  startTimeline();
-  act = ACT_MUSIC; actT0 = now; lastMusic = now;
+  startTimeline((uint32_t)cfg.music_s * 1000UL);
+  act = ACT_MUSIC; actT0 = now; lastMusic = now; musicHold = false;
   Serial.printf("act: music (%ld s)\n", (long)cfg.music_s);
 }
 
-void actStop() { if (act != ACT_NONE) { act = ACT_NONE; faceOffX = faceOffY = 0; } }
+// your Spotify is playing: headset on, and it stays on until the music stops
+static void actStartMusicHold(uint32_t now) {
+  startTimeline(6UL * 3600UL * 1000UL);
+  act = ACT_MUSIC; actT0 = now; lastMusic = now; musicHold = true; titleTrack = 0;
+  Serial.println("act: music (your Spotify)");
+}
+
+void actStop() { if (act != ACT_NONE) { act = ACT_NONE; musicHold = false; faceOffX = faceOffY = 0; } }
 
 // a touch during the act: if the headset is on, skip to taking it off; otherwise just stop
 void actInterrupt(uint32_t now) {
   if (act != ACT_MUSIC) return;
   uint32_t t = now - actT0;
+  if (musicHold && t < phaseEnd[P_LISTEN]) {
+    spSnoozeUntil = now + 10UL * 60000UL;           // you tapped: no headset for 10 min even if music plays
+    Serial.println("act: music snoozed for 10 min");
+  }
   if (t >= phaseEnd[P_LEAVE] && t < phaseEnd[P_LISTEN]) actT0 = now - phaseEnd[P_LISTEN];
   else if (t < phaseEnd[P_RUMMAGE]) actStop();
 }
@@ -252,6 +266,11 @@ bool actFace(uint32_t now, ExprId& want, uint16_t& fx) {
   if (act == ACT_NONE) return false;
   uint32_t t = now - actT0;
   if (t >= phaseEnd[P_COUNT - 1]) { actStop(); Serial.println("act: done"); return false; }
+  // Spotify stopped: finish the beat and take the headset off
+  if (musicHold && t >= phaseEnd[P_LEAVE] && t + BEAT_MS < phaseEnd[P_LISTEN] && !spotifyPlaying()) {
+    actT0 = now - (phaseEnd[P_LISTEN] - BEAT_MS);
+    Serial.println("act: your music stopped");
+  }
   Pose o; musicPose(t, o);
   want = o.expr; fx = o.fx;
   faceOffX = o.swayX; faceOffY = o.nodY;
@@ -278,6 +297,22 @@ void actDraw(uint32_t now) {
         int x = (int)(h.cx + side * (46 - q * 16)) - (side > 0 ? 8 : 0);
         int y = (int)(h.cy + 0 - q * 22);
         drawNote(x, y, (lt / 2600 + i) % 2);
+      }
+      if (musicHold && cfg.sp_title) {                         // song title when it changes
+        uint32_t tr = spotifyTrack();
+        if (tr && tr != titleTrack) { titleTrack = tr; titleUntil = now + 6000; }
+        const char* title = spotifyTitle();
+        if (now < titleUntil && title[0]) {
+          u8g2.setFont(u8g2_font_5x7_tf);
+          int w = u8g2.getStrWidth(title), x;
+          if (w <= 112) x = 64 - w / 2;
+          else { uint32_t st = 6000 - (titleUntil - now); x = 120 - (int)((st * (w + 16)) / 6000); }
+          u8g2.setDrawColor(0); u8g2.drawBox(0, 55, 128, 9); u8g2.setDrawColor(1);
+          int skip = 0;                                       // scrolling: skip letters that left the screen
+          while (x < 9 && title[skip]) { x += 5; skip++; }    // (5x7 font: every letter is 5 px wide)
+          u8g2.drawStr(x, 62, title + skip);
+          drawNote(3, 61, false);
+        }
       }
     }
   }
@@ -314,6 +349,12 @@ static bool busyTime() {
 
 void actTick(uint32_t now) {
   bedTick(now);
+  // your Spotify is playing: put the headset on (not while asleep, in bed, a game or the menu)
+  if (!actRunning() && spotifyPlaying() && now >= spSnoozeUntil && !asleep && !portalActive &&
+      scene == SC_FACE && mode == MODE_FACE && now - lastInteraction > 3000) {
+    actStartMusicHold(now);
+    return;
+  }
   if (!cfg.acts || actRunning()) return;
   if (now < nextRoll) return;
   nextRoll = now + 60000;
@@ -325,6 +366,8 @@ void actTick(uint32_t now) {
   float chance = perHour / 60.0f * moodFactor() * weatherFactor() * userMoodFactor();
   if (random(10000) < (long)(chance * 10000)) actStartMusic(now);
 }
+
+bool actMusicHold() { return act == ACT_MUSIC && musicHold; }
 
 void actStatus() {
   Serial.printf("act: %s, acts %s, music %ld/h (busy %ld/h, %ld-%ld h + evening), %ld s\n",

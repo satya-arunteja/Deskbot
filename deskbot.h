@@ -11,8 +11,17 @@
 #ifndef WEATHER_LON
 #define WEATHER_LON ""
 #endif
+#ifndef SPOTIFY_CLIENT_ID     // Spotify is optional: without these the bot simply doesn't watch your music
+#define SPOTIFY_CLIENT_ID ""
+#endif
+#ifndef SPOTIFY_CLIENT_SECRET
+#define SPOTIFY_CLIENT_SECRET ""
+#endif
+#ifndef SPOTIFY_REFRESH_TOKEN
+#define SPOTIFY_REFRESH_TOKEN ""
+#endif
 
-#define FW_VERSION "1.3.0"
+#define FW_VERSION "1.4.1"
 #define BOT_NAME   "deskbot_satya!"           // default name; change it any time from the phone or with: name <text>
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
@@ -47,6 +56,7 @@ struct Config {
   int32_t acts, music_s, music_ph, busy_ph, busy_on, busy_off;
   int32_t phone_pin;
   int32_t bed_time, bed_dark, nap_on, nap_off, nap_min;
+  int32_t curiosity, spotify, sp_poll, sp_title;
 };
 extern Config cfg;
 inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
@@ -175,6 +185,8 @@ extern bool asleep;
 // acts.cpp
 extern float faceOffX, faceOffY;
 extern float faceScale, faceLiftY;            // whole-face scale (acts) and lift (mouth moments)
+extern float eyeOpenTL, eyeOpenTR;            // per-eye open target, 1 = open, ~0.1 = closed (one-eye peek)
+void oneEyePeek(uint32_t ms);
 // net.cpp / wifisetup.cpp
 extern volatile bool wifiUp;
 extern volatile bool portalRequested;
@@ -381,6 +393,21 @@ void mouthOnExpr(ExprId e, uint32_t now);
 void mouthTick(uint32_t now);
 void mouthDraw(uint32_t now);
 
+// spotify.cpp - your Spotify playing -> headset on
+bool spotifyConfigured();
+void startSpotify();
+void spotifyRefresh();
+bool spotifyPlaying();
+const char* spotifyTitle();
+const char* spotifyArtist();
+uint32_t spotifyTrack();
+void spotifyStatus();
+const char* spotifyIssue();
+// weather.cpp - one HTTPS job at a time (weather, Spotify) to keep memory low
+void httpsInit();
+bool httpsTake(uint32_t ms);
+void httpsGive();
+
 // acts.cpp - animated stories on the face (music act)
 bool actRunning();
 void actStartMusic(uint32_t now);
@@ -390,6 +417,7 @@ bool actFace(uint32_t now, ExprId& want, uint16_t& fx);
 void actDraw(uint32_t now);
 void actTick(uint32_t now);
 void actStatus();
+bool actMusicHold();
 
 // system.cpp - version, status, OTA self-test + rollback
 void noteLoopTime(uint32_t ms);

@@ -110,7 +110,8 @@ static void printHelp() {
   Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
-  Serial.println("  act | act music | act nap | act bed | act wake | act stop");
+  Serial.println("  act | act music | act nap | act bed | act wake | act stop | peek");
+  Serial.println("  spotify | spotify now");
   Serial.println("  phone (QR code) | pin | phone newpin | msg <text> | msg off | name [text] | name reset");
   Serial.println("  brain | brain save | brain reset | unlock all");
   Serial.println("  menu | focus | timer <min> | snake | bricks | stats | face | weather | weather now");
@@ -177,6 +178,9 @@ void runCommand(char* cmd) {
   else if (!strcmp(cmd, "act nap"))      bedStart(BED_NAP);
   else if (!strcmp(cmd, "act bed"))      bedStart(BED_NIGHT);
   else if (!strcmp(cmd, "act wake"))     wakeUp();
+  else if (!strcmp(cmd, "peek"))         { if (scene != SC_FACE) goScene(SC_FACE); playReaction(E_CURIOUS, 2500); oneEyePeek(2500); }
+  else if (!strcmp(cmd, "spotify"))      spotifyStatus();
+  else if (!strcmp(cmd, "spotify now"))  spotifyRefresh();
   else if (!strcmp(cmd, "act"))          actStatus();
   else if (!strncmp(cmd, "msg ", 4)) {
     if (!strcmp(cmd + 4, "off")) messageDismiss();

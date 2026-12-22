@@ -57,6 +57,12 @@ static const Setting SETTINGS[] = {
   { "nap_on",       &cfg.nap_on,       13,    0,   23, "afternoon nap window starts (hour)" },
   { "nap_off",      &cfg.nap_off,      15,    0,   23, "afternoon nap window ends (hour)" },
   { "nap_min",      &cfg.nap_min,       3,    1,   30, "nap length (minutes)" },
+  // eyes
+  { "curiosity",    &cfg.curiosity,     1,    0,    1, "1 = the outer eye grows when looking far to the side" },
+  // Spotify (needs SPOTIFY_* in secrets.h)
+  { "spotify",      &cfg.spotify,       1,    0,    1, "1 = headset on when your Spotify is playing" },
+  { "sp_poll",      &cfg.sp_poll,       8,    5,   60, "seconds between Spotify checks" },
+  { "sp_title",     &cfg.sp_title,      1,    0,    1, "1 = show the song title when it changes" },
 };
 static const int SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]);
 

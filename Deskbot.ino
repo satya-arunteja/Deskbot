@@ -23,6 +23,7 @@ void setup() {
 
   startNetwork();
   startWeather();
+  startSpotify();
 
   nextBlink = WAKE_MS + 800;
   goScene(SC_WAKE);

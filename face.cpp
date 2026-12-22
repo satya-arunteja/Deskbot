@@ -365,6 +365,8 @@ static void drawStyledEye(EyeStyle st, int cx, int cy, int w, int h, const EyeSh
 }
 
 // Both eyes, with the expression's motion layered on top
+static float eyeOpenL = 1, eyeOpenR = 1;   // current per-eye opening (see oneEyePeek)
+
 void drawEyes(float scale, uint32_t now) {
   float k = (scene == SC_FACE) ? vIntensity : 1.0f;
   AnimStyle an = (scene == SC_FACE) ? shownAnim : AN_NONE;
@@ -398,8 +400,14 @@ void drawEyes(float scale, uint32_t now) {
     stL = vMirror ? ST_ARC_HAPPY : ST_ROUND;
     stR = vMirror ? ST_ROUND : ST_ARC_HAPPY;
   }
-  drawStyledEye(stL, cxL, cy, w, (int)(h * aL * wobL), s, scale, true, now);
-  drawStyledEye(stR, cxR, cy, w, (int)(h * aR * wobR), s, scale, false, now);
+  // curiosity: looking far to one side makes the outer eye taller and the far one a bit smaller
+  if (cfg.curiosity && scene == SC_FACE) {
+    float c = clamp01((fabsf(glanceX) - 3.0f) / 8.0f) * 0.22f;
+    if (glanceX > 0) { aR *= 1 + c; aL *= 1 - c * 0.4f; }
+    else             { aL *= 1 + c; aR *= 1 - c * 0.4f; }
+  }
+  drawStyledEye(stL, cxL, cy, w, (int)(h * aL * wobL), s, scale * eyeOpenL, true, now);
+  drawStyledEye(stR, cxR, cy, w, (int)(h * aR * wobR), s, scale * eyeOpenR, false, now);
 }
 
 // ---------------- Drawing: effects ----------------
@@ -512,8 +520,17 @@ void drawFx(uint16_t fx, uint32_t now) {
 }
 
 // ---------------- Per-frame update ----------------
+// one eye at a time: each eye eases toward its own open amount
+float eyeOpenTL = 1, eyeOpenTR = 1;
+static uint32_t peekUntil = 0;
+void oneEyePeek(uint32_t ms) { peekUntil = millis() + ms; }
+
 void updateFace(uint32_t now) {
   mouthTick(now);
+  if (now < peekUntil) { eyeOpenTL = 0.08f; eyeOpenTR = 1; }             // left eye shut, right eye peeks
+  eyeOpenL += (eyeOpenTL - eyeOpenL) * 0.3f;
+  eyeOpenR += (eyeOpenTR - eyeOpenR) * 0.3f;
+  eyeOpenTL = eyeOpenTR = 1;                                              // acts set them again each frame
   if (now >= nextOrbit) {
     static const int8_t OX[] = { 0, 2, 2, 0, -2, -2, -2, 0, 2 }, OY[] = { 0, 0, 1, 1, 1, 0, -1, -1, -1 };
     static uint8_t step = 0;

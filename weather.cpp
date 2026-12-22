@@ -10,6 +10,12 @@ static uint32_t nextMoment = 0, weatherFxUntil = 0;
 static uint8_t weatherFxKind = W_CLEAR;
 static bool fetchNow = true;
 
+// one HTTPS connection at a time across the bot (each needs ~40-50 KB of memory while open)
+static SemaphoreHandle_t httpsMx = nullptr;
+void httpsInit() { if (!httpsMx) httpsMx = xSemaphoreCreateMutex(); }
+bool httpsTake(uint32_t ms) { return httpsMx && xSemaphoreTake(httpsMx, pdMS_TO_TICKS(ms)) == pdTRUE; }
+void httpsGive() { if (httpsMx) xSemaphoreGive(httpsMx); }
+
 bool weatherConfigured() { return strlen(WEATHER_LAT) > 0 && strlen(WEATHER_LON) > 0; }
 
 const char* weatherName(uint8_t c) {
@@ -92,7 +98,7 @@ static void weatherTask(void*) {
     if (cfg.weather && weatherConfigured() && wifiUp && timeValid() &&
         (fetchNow || last == 0 || millis() - last > every)) {
       fetchNow = false;
-      fetchWeather();
+      if (httpsTake(15000)) { fetchWeather(); httpsGive(); }
       last = millis();
     }
     vTaskDelay(pdMS_TO_TICKS(5000));
@@ -100,6 +106,7 @@ static void weatherTask(void*) {
 }
 
 void startWeather() {
+  httpsInit();
   if (!weatherConfigured()) { Serial.println("weather: off (no WEATHER_LAT/LON in secrets.h)"); return; }
   xTaskCreatePinnedToCore(weatherTask, "weather", 10240, nullptr, 1, nullptr, 0);
 }

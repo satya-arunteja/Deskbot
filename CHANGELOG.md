@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.4.1 — Spotify, checked against Spotify's own review checklist
+- Sign-in uses Authorization Code with PKCE: no client secret on the bot or in secrets.h (an older secret still works if present)
+- Asks only for `user-read-currently-playing`
+- 429 with QUOTA_EXCEEDED stops calls (no retry loop); other 429s wait for Retry-After
+- 403 shows the likely cause (owner needs Premium / account not the app's user) and stops
+- A refused sign-in stops and asks you to run the tool again; network/server errors back off 30 s -> 10 min
+- Phone page credits the song "on Spotify" and shows Spotify problems
+- `spotify now` retries after a stop
+
+## v1.4.0 — Spotify, curiosity eyes, one-eye peek
+- Spotify: when your Spotify plays (phone, laptop, anywhere), the bot fetches its headset and listens until you pause; the song title shows (and scrolls) when the track changes; a tap takes the headset off and snoozes it for 10 min. Podcasts count, ads don't. Titles in non-Latin scripts are hidden instead of shown as "?"; accents become plain letters
+- One-time sign-in on a laptop: `tools/spotify_token.py` prints three lines for secrets.h. The newer token Spotify sends back is kept in flash
+- Settings: `spotify`, `sp_poll` (8 s), `sp_title`. Commands: `spotify`, `spotify now`
+- Phone page shows the playing song
+- Curiosity eyes: looking far to one side makes the outer eye taller (setting `curiosity`)
+- One-eye peek: at night in bed a tap opens just one eye; command `peek`
+- Weather and Spotify take turns on the internet connection (keeps memory low)
+
+## v1.3.1 — Bed redesign, night brightness fix
+- Bed redrawn as line art (your reference): outlined posts, mattress and pillow, the bot's own rounded face outline shrinks with it onto the pillow, blanket with a soft rise over the body and a fold line, hand resting on the blanket, floor line
+- Bedtime and Sleep at night show a crescent moon and twinkling stars; naps (daytime) don't
+- Fix: after 23:00 everything was drawn at night brightness (6/255), so Sleep/Bedtime from the phone looked like nothing happened. Getting into bed and waking up now play at normal brightness; it dims only once asleep
+- Fix: at night, anything you do (button or phone) is shown readable for 20 s
+
 ## v1.3.0 — Bed, naps, mouth moments, settings
 - Bed act: a yawn, the hand pulls a bed out of the hidden corner, the face lies on the pillow, blanket, Zzz; a touch wakes it (blanket off, sit up, stretch). At night a single tap is only a sleepy peek
 - Bedtime from `bed_time` (22:30) to `night_off`; screen off after `bed_dark` minutes; gets up by itself an hour after night_off if nobody touches it

@@ -147,7 +147,7 @@ void updateAttention(uint32_t now) {
   if (attention == AT_ACTIVE && isEvening()) target = max(1, (int)cfg.bright * 80 / 100);   // calmer evenings
   if (attention == AT_IDLE)  target = cfg.bright_idle;
   if (attention == AT_CLOCK) target = cfg.bright_clock;
-  if (attention == AT_NIGHT) target = cfg.bright_night;
+  if (attention == AT_NIGHT) target = now - lastInteraction < 20000 ? cfg.bright_idle : cfg.bright_night;   // readable right after you interact
   if ((now < chimeUntil || now < seekUntil) && target < cfg.bright_idle) target = cfg.bright_idle;
   uint8_t bb = bedBrightness();
   if (bb) target = bb;                               // in bed: dim
