@@ -51,6 +51,12 @@ static const Setting SETTINGS[] = {
   { "busy_off",     &cfg.busy_off,     17,    0,   23, "busy slot ends (hour)" },
   // phone page
   { "phone_pin",    &cfg.phone_pin,     1,    0,    1, "1 = phone page needs the PIN shown on the bot" },
+  // bed and naps
+  { "bed_time",     &cfg.bed_time,   2230,    0, 2359, "bedtime as HHMM (2230 = 10:30 PM)" },
+  { "bed_dark",     &cfg.bed_dark,     30,    0,  240, "minutes in bed before the screen turns off (0 = stays dim)" },
+  { "nap_on",       &cfg.nap_on,       13,    0,   23, "afternoon nap window starts (hour)" },
+  { "nap_off",      &cfg.nap_off,      15,    0,   23, "afternoon nap window ends (hour)" },
+  { "nap_min",      &cfg.nap_min,       3,    1,   30, "nap length (minutes)" },
 };
 static const int SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]);
 

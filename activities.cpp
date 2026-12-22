@@ -198,7 +198,7 @@ bool activityEvent(uint8_t e) {
 // ---------------- Per-frame logic ----------------
 void activityTick(uint32_t now) {
   // the bot entertains itself with a game when bored (not in quiet hours)
-  if (mode == MODE_FACE && cfg.self_play && scene == SC_FACE && mood == BORED && !asleep &&
+  if (mode == MODE_FACE && cfg.self_play && scene == SC_FACE && mood == BORED && !asleep && !actRunning() &&
       attention != AT_NIGHT && !inQuiet() && now > nextSelfPlay && now > 120000) {
     nextSelfPlay = now + 30UL * 60 * 1000;
     selfPlay = true;

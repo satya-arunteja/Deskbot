@@ -24,6 +24,34 @@ void phoneNewPin() {
   Serial.printf("phone: new PIN %u\n", pin);
 }
 
+// ---------------- Name (yours to change; kept in flash, survives updates and config reset) ----------------
+static char name[25] = "";
+const char* botName() {
+  if (!name[0]) {
+    Preferences p;
+    p.begin("phone", true);
+    String n = p.getString("name", BOT_NAME);
+    p.end();
+    strlcpy(name, n.c_str(), sizeof(name));
+    if (!name[0]) strlcpy(name, BOT_NAME, sizeof(name));
+  }
+  return name;
+}
+
+bool setBotName(const char* n) {
+  char clean[sizeof(name)]; int k = 0;
+  while (*n == ' ') n++;
+  for (; *n && k < (int)sizeof(clean) - 1; n++) if ((uint8_t)*n >= 32 && (uint8_t)*n < 127) clean[k++] = *n;
+  while (k && clean[k - 1] == ' ') k--;
+  clean[k] = 0;
+  if (!k) return false;
+  strlcpy(name, clean, sizeof(name));
+  Preferences p;
+  p.begin("phone", false); p.putString("name", name); p.end();
+  Serial.printf("name: %s\n", name);
+  return true;
+}
+
 static char url[48];
 const char* phoneUrl() {
   String ip = WiFi.localIP().toString();
@@ -49,6 +77,7 @@ void showMessage(const char* text, int secs) {
   msgText[n] = 0;
   if (!n) return;
   uint32_t now = millis();
+  if (bedRunning()) bedWakeNow();                          // a message gets it out of bed
   if (asleep) { asleep = false; u8g2.setPowerSave(0); }
   if (scene != SC_FACE) goScene(SC_FACE);
   lastInteraction = now;
@@ -176,7 +205,7 @@ static const char* const WEATHER_WORDS[] = { "clear", "cloudy", "fog", "rain", "
 void stateJson(JBuf& j) {
   uint32_t now = millis();
   j.raw("{");
-  j.kv("name", BOT_NAME);
+  j.kv("name", botName());
   j.kv("ver", FW_VERSION);
   j.kv("mood", MOOD_NAMES[mood]);
   j.kv("expr", EXPRS[shownExpr].name);
@@ -203,7 +232,7 @@ void stateJson(JBuf& j) {
 
 void infoJson(JBuf& j) {
   j.raw("{");
-  j.kv("name", BOT_NAME);
+  j.kv("name", botName());
   j.kv("ver", FW_VERSION);
   j.kv("max", (long)MSG_MAX);
   j.key("moods"); j.raw("[");

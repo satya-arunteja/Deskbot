@@ -160,6 +160,7 @@ void render(uint32_t now) {
       if (clockK < 0.02f) {
         drawFx(shownFx, now);
         if (actRunning()) actDraw(now); else drawWeatherFx(now);
+        mouthDraw(now);
         if (attention == AT_NIGHT) drawMiniTime();
         if (now < toastUntil) {
           drawWifiIcon(116, 12, toastOk ? 3 : 0, 0.6f);

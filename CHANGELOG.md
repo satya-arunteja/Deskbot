@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.3.0 — Bed, naps, mouth moments, settings
+- Bed act: a yawn, the hand pulls a bed out of the hidden corner, the face lies on the pillow, blanket, Zzz; a touch wakes it (blanket off, sit up, stretch). At night a single tap is only a sleepy peek
+- Bedtime from `bed_time` (22:30) to `night_off`; screen off after `bed_dark` minutes; gets up by itself an hour after night_off if nobody touches it
+- Afternoon nap (`nap_on`–`nap_off`, 13–15 h) when untouched 10 min and sleepy or bored, once a day, `nap_min` long
+- Sleep button / 2.5 s hold now lies down in bed first, then the screen turns off
+- Mouth moments: yawn (paw covers it), giggle, surprised (paws on cheeks), thinking (paw on chin), laugh, sad. The face lifts a little to make room; eyes unchanged
+- Phone page: Nap and Bedtime buttons; settings wait for Save/Cancel (beside the title), changed rows are marked; Reset to defaults asks first; bedtime as a time picker
+- Commands: `act nap`, `act bed`, `act wake`, `name <text>`, `name reset`
+- Your bot's name is editable (phone: pencil next to the name; Serial: `name <text>`), up to 24 characters; kept in flash through updates and settings resets
+
 ## v1.2.0 — Phone page
 - The bot serves its own control page on your Wi-Fi (no app, no internet): Menu → Phone shows a QR code, the address and a PIN
 - Page: live mood face, needs, weather; quick actions (music, pet, hi, clock, wake/sleep); messages; moods; all 40 expressions; games with take-control (d-pad / swipe for Snake, slider for Bricks); focus and timer; every setting as a slider or switch

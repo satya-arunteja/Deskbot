@@ -6,6 +6,10 @@ bool asleep = false;
 
 // ---------------- Sleep ----------------
 void goToSleep() {
+  if (scene == SC_FACE && !portalActive && !asleep) {     // lie down in bed first; the screen goes off after
+    if (!bedRunning()) bedStart(BED_NOW);
+    return;
+  }
   brainSave();
   asleep = true;
   u8g2.setPowerSave(1);
@@ -13,6 +17,7 @@ void goToSleep() {
 }
 
 void wakeUp() {
+  if (bedRunning()) { bedWakeNow(); return; }
   asleep = false;
   u8g2.setContrast(0);
   u8g2.setPowerSave(0);
@@ -25,6 +30,13 @@ void wakeUp() {
 // ---------------- Events ----------------
 void handleEvent(uint8_t e, uint8_t clicks) {
   uint32_t now = millis();
+  if (bedRunning()) {                         // in bed: a touch wakes it gently (at night: a sleepy peek)
+    if (e == EV_HOLD) return;
+    Greeting g = brainOnInteraction(now);
+    lastInteraction = now; forceNight = false;
+    bedTouch(now, g);
+    return;
+  }
   actInterrupt(now);                          // a touch politely ends an act
   if (messageDismiss()) return;               // a tap closes a phone message
   Greeting g = brainOnInteraction(now);       // memory + greetings, before lastInteraction moves
@@ -98,8 +110,8 @@ static void printHelp() {
   Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
-  Serial.println("  act | act music | act stop");
-  Serial.println("  phone (QR code) | pin | phone newpin | msg <text> | msg off");
+  Serial.println("  act | act music | act nap | act bed | act wake | act stop");
+  Serial.println("  phone (QR code) | pin | phone newpin | msg <text> | msg off | name [text] | name reset");
   Serial.println("  brain | brain save | brain reset | unlock all");
   Serial.println("  menu | focus | timer <min> | snake | bricks | stats | face | weather | weather now");
   Serial.println("  wifi setup (phone setup page) | wifi forget");
@@ -161,7 +173,10 @@ void runCommand(char* cmd) {
   else if (!strcmp(cmd, "wifi setup"))   { portalRequested = true; }
   else if (!strcmp(cmd, "wifi forget"))  forgetWifi();
   else if (!strcmp(cmd, "act music"))    { if (scene != SC_FACE) goScene(SC_FACE); actStartMusic(millis()); }
-  else if (!strcmp(cmd, "act stop"))     { actStop(); Serial.println("act: stopped"); }
+  else if (!strcmp(cmd, "act stop"))     { if (bedRunning()) bedWakeNow(); else { actStop(); Serial.println("act: stopped"); } }
+  else if (!strcmp(cmd, "act nap"))      bedStart(BED_NAP);
+  else if (!strcmp(cmd, "act bed"))      bedStart(BED_NIGHT);
+  else if (!strcmp(cmd, "act wake"))     wakeUp();
   else if (!strcmp(cmd, "act"))          actStatus();
   else if (!strncmp(cmd, "msg ", 4)) {
     if (!strcmp(cmd + 4, "off")) messageDismiss();
@@ -169,6 +184,9 @@ void runCommand(char* cmd) {
   }
   else if (!strcmp(cmd, "phone"))        { if (scene != SC_FACE) goScene(SC_FACE); enterMode(MODE_PHONE); }
   else if (!strcmp(cmd, "phone newpin")) phoneNewPin();
+  else if (!strcmp(cmd, "name"))         Serial.printf("name: %s\n", botName());
+  else if (!strcmp(cmd, "name reset"))   setBotName(BOT_NAME);
+  else if (!strncmp(cmd, "name ", 5))    { if (!setBotName(cmd + 5)) Serial.println("name: needs at least one letter"); }
   else if (!strcmp(cmd, "pin"))          Serial.printf("phone: %s, PIN %u%s\n", phoneUrl(), phonePin(), cfg.phone_pin ? "" : " (not required)");
   else if (!strcmp(cmd, "weather now"))  { weatherRefresh(); Serial.println("weather: refreshing..."); }
   else if (!strcmp(cmd, "weather")) {

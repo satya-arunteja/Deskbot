@@ -12,8 +12,8 @@
 #define WEATHER_LON ""
 #endif
 
-#define FW_VERSION "1.2.0"
-#define BOT_NAME   "deskbot_satya!"           // shown on the phone page
+#define FW_VERSION "1.3.0"
+#define BOT_NAME   "deskbot_satya!"           // default name; change it any time from the phone or with: name <text>
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -46,6 +46,7 @@ struct Config {
   int32_t focus_min, break_min, self_play, weather, weather_min;
   int32_t acts, music_s, music_ph, busy_ph, busy_on, busy_off;
   int32_t phone_pin;
+  int32_t bed_time, bed_dark, nap_on, nap_off, nap_min;
 };
 extern Config cfg;
 inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
@@ -173,6 +174,7 @@ extern bool forceNight;
 extern bool asleep;
 // acts.cpp
 extern float faceOffX, faceOffY;
+extern float faceScale, faceLiftY;            // whole-face scale (acts) and lift (mouth moments)
 // net.cpp / wifisetup.cpp
 extern volatile bool wifiUp;
 extern volatile bool portalRequested;
@@ -332,6 +334,8 @@ void drawMessageScreen(uint32_t now);
 void drawPhoneScreen(uint32_t now);
 void phoneScreenOpen();
 uint16_t phonePin();
+const char* botName();
+bool setBotName(const char* n);
 void phoneNewPin();
 const char* phoneUrl();
 void stateJson(JBuf& j);
@@ -350,6 +354,32 @@ void gameJson(JBuf& j);
 int snakeScoreNow();
 int bricksScoreNow();
 const char* actName();
+
+// shared clipped drawing (acts.cpp): safe with off-screen coordinates
+void clipSpan(int x0, int x1, int y);
+void clipPx(int x, int y);
+void clipLine(int x0, int y0, int x1, int y1);
+void fillRRect(int x, int y, int w, int h, int r);
+void fillDisc(int cx, int cy, int r);
+void drawMitten(int cx, int cy, int thumbSide);
+void drawMittenSz(int cx, int cy, int thumbSide, int w, int h);
+
+// bed.cpp - going to bed: naps, bedtime, the Sleep button
+enum BedKind : uint8_t { BED_NAP, BED_NIGHT, BED_NOW };
+bool bedRunning();
+void bedStart(BedKind k);
+bool bedFace(uint32_t now, ExprId& want, uint16_t& fx);
+void bedDraw(uint32_t now);
+void bedTick(uint32_t now);
+void bedTouch(uint32_t now, Greeting g);       // a touch while in bed: wake up gently
+void bedWakeNow();
+uint8_t bedBrightness();
+const char* bedName();
+
+// mouth.cpp - short mouth + hand moments for some expressions
+void mouthOnExpr(ExprId e, uint32_t now);
+void mouthTick(uint32_t now);
+void mouthDraw(uint32_t now);
 
 // acts.cpp - animated stories on the face (music act)
 bool actRunning();

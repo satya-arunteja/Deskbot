@@ -58,6 +58,23 @@ input[type=range]{width:100%;accent-color:var(--acc)}
 .set{padding:10px 0;border-top:1px solid var(--line)}.set:first-child{border-top:0}
 .k{font-weight:600;font-size:14px}.set .h{font-size:12px;color:var(--dim);margin:2px 0 6px}
 details summary{list-style:none;cursor:pointer}details summary::-webkit-details-marker{display:none}
+.shead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.sbtn{display:flex;gap:6px;transition:opacity .2s}.sbtn.off{opacity:0;pointer-events:none}
+.sbtn button{padding:7px 12px;border-radius:12px;font-size:13px}
+.set{position:relative;transition:background .3s}
+.set.chg{background:linear-gradient(90deg,rgba(143,211,255,.13),transparent 70%);border-radius:12px;padding-left:12px;margin:0 -4px;animation:pop .45s ease}
+.set.chg:before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--acc);box-shadow:0 0 8px var(--acc)}
+.was{font-size:11px;color:var(--dim);text-decoration:line-through;margin-right:6px}
+.newv{color:var(--acc);font-weight:700}
+@keyframes pop{0%{transform:scale(.98)}60%{transform:scale(1.01)}100%{transform:scale(1)}}
+input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:6px 10px;color-scheme:dark}
+#modal{position:fixed;inset:0;background:rgba(5,6,9,.8);display:flex;align-items:center;justify-content:center;z-index:11;backdrop-filter:blur(4px)}
+#modal .card{width:min(320px,88vw);text-align:center;animation:pop .25s ease}
+#modal p,#rename p{color:var(--dim);margin:6px 0 16px}
+#rename{position:fixed;inset:0;background:rgba(5,6,9,.8);display:flex;align-items:center;justify-content:center;z-index:11;backdrop-filter:blur(4px)}
+#rename .card{width:min(320px,88vw);text-align:center;animation:pop .25s ease}
+#rename input{font:600 20px system-ui;text-align:center;width:100%;padding:12px;margin:0 0 6px;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:14px;outline:none}
+#rename input:focus{border-color:var(--acc)}
 .hide{display:none!important}
 #toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom));transform:translateX(-50%) translateY(80px);background:#262a33;border:1px solid var(--line);padding:10px 16px;border-radius:14px;transition:transform .25s,opacity .25s;opacity:0;font-size:14px;z-index:9}
 #toast.show{transform:translateX(-50%) translateY(0);opacity:1}
@@ -67,7 +84,7 @@ details summary{list-style:none;cursor:pointer}details summary::-webkit-details-
 </style></head><body>
 
 <div class="top">
-  <div><h1 id="name">deskbot</h1><div class="sub"><span id="dot" class="dot"></span><span id="conn">connecting...</span></div></div>
+  <div><h1><span id="name">deskbot</span> <button id="ren" aria-label="Rename" style="padding:2px 8px;font-size:14px;border-radius:10px;vertical-align:middle">&#9998;</button></h1><div class="sub"><span id="dot" class="dot"></span><span id="conn">connecting...</span></div></div>
   <div class="sub" id="clock">--:--</div>
 </div>
 
@@ -92,8 +109,12 @@ details summary{list-style:none;cursor:pointer}details summary::-webkit-details-
       <button class="big" data-c="clock">Clock</button>
     </div>
     <div class="row" style="margin-top:8px">
-      <button class="big" data-c="wake">Wake</button>
+      <button class="big" data-c="act nap">Nap</button>
+      <button class="big" data-c="act bed">Bedtime</button>
       <button class="big" data-c="sleep">Sleep</button>
+      <button class="big" data-c="wake">Wake</button>
+    </div>
+    <div class="row" style="margin-top:8px">
       <button class="big" data-c="act stop">Stop act</button>
       <button class="big" data-c="face">Face</button>
     </div>
@@ -160,9 +181,14 @@ details summary{list-style:none;cursor:pointer}details summary::-webkit-details-
   </div>
 
   <div class="card wide">
-    <details id="setd"><summary><h2 style="margin:0">Settings &#9662;</h2></summary>
+    <div class="shead">
+      <h2 style="margin:0;cursor:pointer" id="stog">Settings &#9662;</h2>
+      <div class="sbtn off" id="sbtn"><button id="scancel">Cancel</button><button class="acc" id="ssave">Save</button></div>
+    </div>
+    <div id="sbody" class="hide">
       <div id="sets" style="margin-top:10px"></div>
-    </details>
+      <button id="sreset" style="width:100%;margin-top:12px;color:var(--bad)">Reset to defaults</button>
+    </div>
   </div>
 
   <div class="card wide sub" id="about">-</div>
@@ -172,6 +198,18 @@ details summary{list-style:none;cursor:pointer}details summary::-webkit-details-
   <h2>Enter PIN</h2><div class="sub">Open Menu &rsaquo; Phone on the bot to see it</div>
   <input id="pinv" inputmode="numeric" maxlength="4" autocomplete="off">
   <button class="acc" id="pingo" style="width:100%">Connect</button>
+</div></div>
+<div id="modal" class="hide"><div class="card">
+  <h2 id="mtitle">Reset settings?</h2>
+  <p id="mtext">Every setting goes back to its original value.</p>
+  <div class="row"><button class="big" id="mno">Cancel</button><button class="big acc" id="myes" style="background:var(--bad)">Reset</button></div>
+</div></div>
+<div id="rename" class="hide"><div class="card">
+  <h2>Rename your bot</h2>
+  <p>Shown on this page. Kept on the bot even after updates.</p>
+  <input id="rnv" maxlength="24" autocomplete="off">
+  <div class="count" id="rnc" style="text-align:right;margin-bottom:12px">0/24</div>
+  <div class="row"><button class="big" id="rnno">Cancel</button><button class="big acc" id="rnyes">Save</button></div>
 </div></div>
 <div id="toast"></div>
 
@@ -224,18 +262,51 @@ function buildInfo(){
   $('#name').textContent=info.name;document.title=info.name;
   $('#moods').innerHTML=info.moods.map(m=>`<span class="chip" data-m="${m}" data-c="mood ${m}">${m}</span>`).join('');
   $('#exprs').innerHTML=info.exprs.map(x=>`<span class="chip" data-c="expr ${x} 4">${x}</span>`).join('');
-  $('#sets').innerHTML=info.settings.map(s=>{
-    const tog=s.hi-s.lo===1;
-    return `<div class="set"><div class="row" style="justify-content:space-between"><span class="k">${s.k}</span>`+
-      (tog?`<label class="sw"><input type="checkbox" data-k="${s.k}" ${s.v?'checked':''}><span></span></label></div>`
-          :`<span class="sub" id="v_${s.k}">${s.v}</span></div>`)+
-      `<div class="h">${s.h}</div>`+
-      (tog?'':`<input type="range" data-k="${s.k}" min="${s.lo}" max="${s.hi}" value="${s.v}">`)+`</div>`;}).join('');
-  $$('#sets input').forEach(i=>{
-    if(i.type==='range')i.oninput=()=>{$('#v_'+i.dataset.k).textContent=i.value;};
-    i.onchange=()=>cmd(`set ${i.dataset.k} ${i.type==='checkbox'?(i.checked?1:0):i.value}`);
-  });
+  buildSettings();
 }
+
+// ---- settings: changes wait for Save; changed rows are marked ----
+let pend={};
+const hm2t=v=>String(v/100|0).padStart(2,'0')+':'+String(v%100).padStart(2,'0');
+const t2hm=t=>{const[h,m]=t.split(':');return(+h)*100+(+m);};
+function buildSettings(){
+  $('#sets').innerHTML=info.settings.map(s=>{
+    const tog=s.hi-s.lo===1,tim=s.k.endsWith('_time');
+    let ctl=tog?`<label class="sw"><input type="checkbox" data-k="${s.k}" ${s.v?'checked':''}><span></span></label>`
+      :tim?`<input type="time" data-k="${s.k}" value="${hm2t(s.v)}">`:`<span class="sub" id="v_${s.k}">${s.v}</span>`;
+    return `<div class="set" id="r_${s.k}"><div class="row" style="justify-content:space-between"><span class="k">${s.k}</span>${ctl}</div>`+
+      `<div class="h">${s.h}</div>`+(tog||tim?'':`<input type="range" data-k="${s.k}" min="${s.lo}" max="${s.hi}" value="${s.v}">`)+`</div>`;}).join('');
+  $$('#sets input').forEach(i=>{
+    const k=i.dataset.k,orig=info.settings.find(x=>x.k===k).v;
+    const val=()=>i.type==='checkbox'?(i.checked?1:0):i.type==='time'?t2hm(i.value):+i.value;
+    i.oninput=i.onchange=()=>{const v=val();
+      if(v===orig)delete pend[k];else pend[k]=v;
+      const r=$('#r_'+k),was=r.classList.contains('chg');r.classList.toggle('chg',k in pend);
+      if(!was&&k in pend){r.style.animation='none';r.offsetHeight;r.style.animation='';buzz();}
+      const lab=$('#v_'+k);if(lab)lab.innerHTML=k in pend?`<span class="was">${orig}</span><span class="newv">${v}</span>`:orig;
+      markPend();};
+  });
+  pend={};markPend();
+}
+function markPend(){const n=Object.keys(pend).length;$('#sbtn').classList.toggle('off',!n);$('#ssave').textContent=n?`Save (${n})`:'Save';}
+$('#stog').onclick=()=>$('#sbody').classList.toggle('hide');
+$('#scancel').onclick=()=>{buildSettings();toast('Changes cancelled');};
+$('#ssave').onclick=async()=>{const ks=Object.keys(pend);if(!ks.length)return;
+  try{for(const k of ks)await api('/api/cmd',{c:`set ${k} ${pend[k]}`});
+    toast(`Saved ${ks.length} change${ks.length>1?'s':''}`);info=await api('/api/info');buildSettings();}
+  catch(e){toast('Not saved');}};
+$('#sreset').onclick=()=>$('#modal').classList.remove('hide');
+// ---- rename ----
+$('#ren').onclick=()=>{$('#rnv').value=info?info.name:'';$('#rnc').textContent=$('#rnv').value.length+'/24';$('#rename').classList.remove('hide');$('#rnv').focus();};
+$('#rnv').oninput=e=>{e.target.value=e.target.value.replace(/[^\x20-\x7e]/g,'');$('#rnc').textContent=e.target.value.length+'/24';};
+$('#rnno').onclick=()=>$('#rename').classList.add('hide');
+$('#rnyes').onclick=async()=>{const n=$('#rnv').value.trim();if(!n)return;
+  try{await api('/api/cmd',{c:'name '+n});$('#rename').classList.add('hide');info=await api('/api/info');buildInfo();toast('Renamed');}
+  catch(e){toast('Not saved');}};
+$('#mno').onclick=()=>$('#modal').classList.add('hide');
+$('#myes').onclick=async()=>{$('#modal').classList.add('hide');
+  try{await api('/api/cmd',{c:'config reset'});info=await api('/api/info');buildSettings();toast('Settings back to defaults');}
+  catch(e){toast('Not reset');}};
 
 // ---- live state ----
 function fmt(s){s=Math.max(0,s|0);return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}

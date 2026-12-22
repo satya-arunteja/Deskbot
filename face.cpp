@@ -378,13 +378,19 @@ void drawEyes(float scale, uint32_t now) {
     case AN_TREMBLE: ax = random(-1, 2); ay = random(-1, 2); break;
     default: break;
   }
-  const EyeShape& s = cur;
+  // faceScale shrinks the whole face toward the screen centre (2.5D depth, used by acts)
+  const float fs = faceScale;
+  EyeShape s = cur;
+  if (fs != 1.0f) {
+    s.w *= fs; s.h *= fs; s.r *= fs; s.lidTop *= fs; s.lidAngry *= fs; s.lidSad *= fs;
+    s.happyCut *= fs; s.lidBot *= fs;
+  }
   int w = (int)(s.w * (1.0f + 0.30f * pop) * pul);
   int h = (int)(s.h * (1.0f - 0.20f * pop) * pul);
   float aL = 1 - s.asym, aR = 1 + s.asym;          // one eye bigger
-  int cy = (int)(EYE_Y + s.dy + glanceY + ay + faceOffY) + orbitY;
-  int cxL = (int)(EYE_LX + s.dx + glanceX + ax + faceOffX) + shakeX + orbitX;
-  int cxR = (int)(EYE_RX + s.dx + glanceX + ax + faceOffX) + shakeX + orbitX;
+  int cy = (int)(EYE_Y + (cur.dy + glanceY + ay) * fs + faceOffY + faceLiftY) + orbitY;
+  int cxL = (int)(64 + (EYE_LX - 64 + cur.dx + glanceX + ax) * fs + faceOffX) + shakeX + orbitX;
+  int cxR = (int)(64 + (EYE_RX - 64 + cur.dx + glanceX + ax) * fs + faceOffX) + shakeX + orbitX;
 
   EyeStyle st = (scene == SC_FACE) ? shownStyle : ST_ROUND;
   EyeStyle stL = st, stR = st;
@@ -414,7 +420,7 @@ static void drawMiniHeart(int x, int y) {
 void drawFx(uint16_t fx, uint32_t now) {
   if (!fx) return;
   float lx = EYE_LX + cur.dx + glanceX + orbitX + faceOffX, rx = EYE_RX + cur.dx + glanceX + orbitX + faceOffX;
-  float ey = EYE_Y + cur.dy + glanceY + orbitY + faceOffY, hw = cur.w / 2, hh = cur.h / 2;
+  float ey = EYE_Y + cur.dy + glanceY + orbitY + faceOffY + faceLiftY, hw = cur.w / 2, hh = cur.h / 2;
 
   if (fx & FX_BLUSH) {
     drawBlush((int)lx, (int)(ey + hh + 6));
@@ -507,6 +513,7 @@ void drawFx(uint16_t fx, uint32_t now) {
 
 // ---------------- Per-frame update ----------------
 void updateFace(uint32_t now) {
+  mouthTick(now);
   if (now >= nextOrbit) {
     static const int8_t OX[] = { 0, 2, 2, 0, -2, -2, -2, 0, 2 }, OY[] = { 0, 0, 1, 1, 1, 0, -1, -1, -1 };
     static uint8_t step = 0;
@@ -530,6 +537,7 @@ void updateFace(uint32_t now) {
   if (key != lastKey) {
     bool big = (scene == SC_FACE) && EXPRS[shownExpr].big;
     popVel = big ? -0.28f : 0.3f;
+    if (scene == SC_FACE) mouthOnExpr(shownExpr, now);
     if (actRunning()) popVel *= 0.4f;                 // during an act: quick, light changes
     lastKey = key;
   }

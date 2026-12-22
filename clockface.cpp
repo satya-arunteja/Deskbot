@@ -149,6 +149,8 @@ void updateAttention(uint32_t now) {
   if (attention == AT_CLOCK) target = cfg.bright_clock;
   if (attention == AT_NIGHT) target = cfg.bright_night;
   if ((now < chimeUntil || now < seekUntil) && target < cfg.bright_idle) target = cfg.bright_idle;
+  uint8_t bb = bedBrightness();
+  if (bb) target = bb;                               // in bed: dim
   contrastNow = approach(contrastNow, target, target > contrastNow ? 0.3f : 0.04f);
   uint8_t c = (uint8_t)(contrastNow + 0.5f);
   if (c != contrastSent) { u8g2.setContrast(c); contrastSent = c; }

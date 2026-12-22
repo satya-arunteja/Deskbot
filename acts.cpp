@@ -4,6 +4,7 @@
 #include "deskbot.h"
 
 float faceOffX = 0, faceOffY = 0;        // whole-face offset (nod, sway); used by drawEyes/drawFx
+float faceScale = 1, faceLiftY = 0;      // whole-face scale (bed) and lift (mouth moments)
 
 enum ActId : uint8_t { ACT_NONE, ACT_MUSIC };
 static const char* const ACT_NAMES[] = { "none", "music" };
@@ -11,18 +12,18 @@ static ActId act = ACT_NONE;
 static uint32_t actT0 = 0, lastMusic = 0, nextRoll = 0;
 
 // ---------------- Clipped drawing (u8g2 coordinates are unsigned: negatives must not reach it) ----------------
-static void hspan(int x0, int x1, int y) {
+void clipSpan(int x0, int x1, int y) {
   if (y < 0 || y > 63) return;
   if (x0 < 0) x0 = 0;
   if (x1 > 127) x1 = 127;
   if (x1 >= x0) u8g2.drawHLine(x0, y, x1 - x0 + 1);
 }
-static void px(int x, int y) { if (x >= 0 && x < 128 && y >= 0 && y < 64) u8g2.drawPixel(x, y); }
+void clipPx(int x, int y) { if (x >= 0 && x < 128 && y >= 0 && y < 64) u8g2.drawPixel(x, y); }
 
-static void line(int x0, int y0, int x1, int y1) {
+void clipLine(int x0, int y0, int x1, int y1) {
   int dx = abs(x1 - x0), sx = x0 < x1 ? 1 : -1, dy = -abs(y1 - y0), sy = y0 < y1 ? 1 : -1, err = dx + dy;
   for (;;) {
-    px(x0, y0);
+    clipPx(x0, y0);
     if (x0 == x1 && y0 == y1) break;
     int e2 = 2 * err;
     if (e2 >= dy) { err += dy; x0 += sx; }
@@ -31,7 +32,7 @@ static void line(int x0, int y0, int x1, int y1) {
 }
 
 // filled rounded rectangle, clipped to the screen
-static void fillRRect(int x, int y, int w, int h, int r) {
+void fillRRect(int x, int y, int w, int h, int r) {
   if (w <= 0 || h <= 0) return;
   r = min(r, min(w, h) / 2);
   for (int j = 0; j < h; j++) {
@@ -39,30 +40,31 @@ static void fillRRect(int x, int y, int w, int h, int r) {
     int dyTop = r - j, dyBot = j - (h - 1 - r);
     int d = max(dyTop, dyBot);
     if (d > 0) inset = r - (int)sqrtf((float)(r * r - d * d));
-    hspan(x + inset, x + w - 1 - inset, y + j);
+    clipSpan(x + inset, x + w - 1 - inset, y + j);
   }
 }
-static void fillDisc(int cx, int cy, int r) {
-  for (int j = -r; j <= r; j++) { int s = (int)sqrtf((float)(r * r - j * j)); hspan(cx - s, cx + s, cy + j); }
+void fillDisc(int cx, int cy, int r) {
+  for (int j = -r; j <= r; j++) { int s = (int)sqrtf((float)(r * r - j * j)); clipSpan(cx - s, cx + s, cy + j); }
 }
 
 // ---------------- Props ----------------
 // Mitten hand: soft filled shape, 3 finger grooves, thumb on one side. A black rim keeps it
 // readable when it passes over the eyes or the headset.
-static void drawMitten(int cx, int cy, int thumbSide) {
-  const int W = 18, H = 20;
-  int x = cx - W / 2, y = cy - H / 2;
+void drawMittenSz(int cx, int cy, int thumbSide, int W, int H) {
+  int x = cx - W / 2, y = cy - H / 2, tr = max(2, W / 4);
   u8g2.setDrawColor(0);
-  fillRRect(x - 2, y - 2, W + 4, H + 4, 9);
-  fillDisc(cx + thumbSide * (W / 2), cy + 2, 6);
+  fillRRect(x - 2, y - 2, W + 4, H + 4, W / 2);
+  fillDisc(cx + thumbSide * (W / 2), cy + 2, tr + 2);
   u8g2.setDrawColor(1);
-  fillRRect(x, y, W, H, 7);
-  fillDisc(cx + thumbSide * (W / 2), cy + 2, 4);                // thumb
+  fillRRect(x, y, W, H, W * 7 / 18);
+  fillDisc(cx + thumbSide * (W / 2), cy + 2, tr);               // thumb
   u8g2.setDrawColor(0);
-  for (int i = 1; i <= 3; i++) { int gx = x + W * i / 4; for (int k = 0; k < 6; k++) px(gx, y + k); }
-  for (int k = -2; k <= 2; k++) px(cx + thumbSide * (W / 2 - 3), cy + 2 + k);   // thumb crease
+  int gl = max(3, H * 3 / 10);
+  for (int i = 1; i <= 3; i++) { int gx = x + W * i / 4; for (int k = 0; k < gl; k++) clipPx(gx, y + k); }
+  if (W >= 14) for (int k = -2; k <= 2; k++) clipPx(cx + thumbSide * (W / 2 - 3), cy + 2 + k);   // thumb crease
   u8g2.setDrawColor(1);
 }
+void drawMitten(int cx, int cy, int thumbSide) { drawMittenSz(cx, cy, thumbSide, 18, 20); }
 
 // Headset in 3D: band = half ellipse, cups at its ends.
 // (cx, cy) = point between the cups, s = perspective scale, yaw = turn (0 = facing us).
@@ -78,7 +80,7 @@ static void drawHeadset(const Headset& h) {
         float a = reach * i / 12.0f;
         if (side) a = PI - a;
         int x = (int)lroundf(h.cx + rx * cosf(a)), y = (int)lroundf(h.cy - ry * sinf(a));
-        if (i) line(prevX, prevY, x, y);
+        if (i) clipLine(prevX, prevY, x, y);
         prevX = x; prevY = y;
       }
     }
@@ -91,7 +93,7 @@ static void drawHeadset(const Headset& h) {
     if (cw >= 7) {                                              // cushion line on the inner side
       u8g2.setDrawColor(0);
       int lx = side < 0 ? x + cw - 3 : x + 2;
-      for (int k = 3; k < ch - 3; k++) px(lx, y + k);
+      for (int k = 3; k < ch - 3; k++) clipPx(lx, y + k);
       u8g2.setDrawColor(1);
     }
   }
@@ -99,14 +101,14 @@ static void drawHeadset(const Headset& h) {
 
 static void drawNote(int x, int y, bool dbl) {
   fillDisc(x, y, 2);
-  for (int k = 0; k < 7; k++) px(x + 2, y - k);
+  for (int k = 0; k < 7; k++) clipPx(x + 2, y - k);
   if (dbl) {
     fillDisc(x + 6, y + 1, 2);
-    for (int k = 0; k < 7; k++) px(x + 8, y + 1 - k);
-    line(x + 2, y - 7, x + 8, y - 6);
-    line(x + 2, y - 6, x + 8, y - 5);
+    for (int k = 0; k < 7; k++) clipPx(x + 8, y + 1 - k);
+    clipLine(x + 2, y - 7, x + 8, y - 6);
+    clipLine(x + 2, y - 6, x + 8, y - 5);
   } else {
-    line(x + 2, y - 7, x + 5, y - 4);
+    clipLine(x + 2, y - 7, x + 5, y - 4);
   }
 }
 
@@ -226,7 +228,7 @@ void simTrace(uint32_t t, bool hand, float hx, float hy, bool hs, float cx, floa
 #endif
 
 // ---------------- Public ----------------
-bool actRunning() { return act != ACT_NONE; }
+bool actRunning() { return act != ACT_NONE || bedRunning(); }
 
 void actStartMusic(uint32_t now) {
   startTimeline();
@@ -234,7 +236,7 @@ void actStartMusic(uint32_t now) {
   Serial.printf("act: music (%ld s)\n", (long)cfg.music_s);
 }
 
-void actStop() { act = ACT_NONE; faceOffX = faceOffY = 0; }
+void actStop() { if (act != ACT_NONE) { act = ACT_NONE; faceOffX = faceOffY = 0; } }
 
 // a touch during the act: if the headset is on, skip to taking it off; otherwise just stop
 void actInterrupt(uint32_t now) {
@@ -246,6 +248,7 @@ void actInterrupt(uint32_t now) {
 
 // called from faceTarget(): which expression to show and where to look
 bool actFace(uint32_t now, ExprId& want, uint16_t& fx) {
+  if (bedRunning()) return bedFace(now, want, fx);
   if (act == ACT_NONE) return false;
   uint32_t t = now - actT0;
   if (t >= phaseEnd[P_COUNT - 1]) { actStop(); Serial.println("act: done"); return false; }
@@ -258,6 +261,7 @@ bool actFace(uint32_t now, ExprId& want, uint16_t& fx) {
 
 // called from render() after the eyes and effects
 void actDraw(uint32_t now) {
+  if (bedRunning()) { bedDraw(now); return; }
   if (act == ACT_NONE) return;
   uint32_t t = now - actT0;
   Pose o; musicPose(t, o);
@@ -309,7 +313,8 @@ static bool busyTime() {
 }
 
 void actTick(uint32_t now) {
-  if (!cfg.acts || act != ACT_NONE) return;
+  bedTick(now);
+  if (!cfg.acts || actRunning()) return;
   if (now < nextRoll) return;
   nextRoll = now + 60000;
   if (asleep || portalActive || scene != SC_FACE || mode != MODE_FACE) return;
@@ -327,4 +332,4 @@ void actStatus() {
                 (long)cfg.busy_on, (long)cfg.busy_off, (long)cfg.music_s);
 }
 
-const char* actName() { return ACT_NAMES[act]; }
+const char* actName() { return bedRunning() ? bedName() : ACT_NAMES[act]; }
