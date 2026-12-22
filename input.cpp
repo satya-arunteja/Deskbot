@@ -26,6 +26,7 @@ void wakeUp() {
 void handleEvent(uint8_t e, uint8_t clicks) {
   uint32_t now = millis();
   actInterrupt(now);                          // a touch politely ends an act
+  if (messageDismiss()) return;               // a tap closes a phone message
   Greeting g = brainOnInteraction(now);       // memory + greetings, before lastInteraction moves
   lastInteraction = now;
   forceNight = false;
@@ -98,12 +99,13 @@ static void printHelp() {
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
   Serial.println("  act | act music | act stop");
+  Serial.println("  phone (QR code) | pin | phone newpin | msg <text> | msg off");
   Serial.println("  brain | brain save | brain reset | unlock all");
   Serial.println("  menu | focus | timer <min> | snake | bricks | stats | face | weather | weather now");
   Serial.println("  wifi setup (phone setup page) | wifi forget");
 }
 
-static void handleCommand(char* cmd) {
+void runCommand(char* cmd) {
   lastInteraction = millis();
   forceNight = false;
 
@@ -161,6 +163,13 @@ static void handleCommand(char* cmd) {
   else if (!strcmp(cmd, "act music"))    { if (scene != SC_FACE) goScene(SC_FACE); actStartMusic(millis()); }
   else if (!strcmp(cmd, "act stop"))     { actStop(); Serial.println("act: stopped"); }
   else if (!strcmp(cmd, "act"))          actStatus();
+  else if (!strncmp(cmd, "msg ", 4)) {
+    if (!strcmp(cmd + 4, "off")) messageDismiss();
+    else showMessage(cmd + 4, 10);
+  }
+  else if (!strcmp(cmd, "phone"))        { if (scene != SC_FACE) goScene(SC_FACE); enterMode(MODE_PHONE); }
+  else if (!strcmp(cmd, "phone newpin")) phoneNewPin();
+  else if (!strcmp(cmd, "pin"))          Serial.printf("phone: %s, PIN %u%s\n", phoneUrl(), phonePin(), cfg.phone_pin ? "" : " (not required)");
   else if (!strcmp(cmd, "weather now"))  { weatherRefresh(); Serial.println("weather: refreshing..."); }
   else if (!strcmp(cmd, "weather")) {
     if (!weatherConfigured()) Serial.println("weather: off - add WEATHER_LAT / WEATHER_LON to secrets.h");
@@ -226,7 +235,7 @@ void readSerial() {
   while (Serial.available()) {
     char c = Serial.read();
     if (c == '\n' || c == '\r') {
-      if (len) { buf[len] = 0; handleCommand(buf); len = 0; }
+      if (len) { buf[len] = 0; runCommand(buf); len = 0; }
     } else if (len < sizeof(buf) - 1) {
       buf[len++] = c;
     }

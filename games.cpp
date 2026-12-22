@@ -17,7 +17,21 @@ static bool snakeDead = false;
 static int snakeScore = 0;
 static int16_t prevCell[CELLS];
 static uint16_t bfsQ[CELLS];
-static const int DX[4] = { 1, 0, -1, 0 }, DY[4] = { 0, 1, 0, -1 };
+static const int DX[4] = { 1, 0, -1, 0 }, DY[4] = { 0, 1, 0, -1 };   // 0 right, 1 down, 2 left, 3 up
+
+// ---------------- Phone control ----------------
+bool gameManual = false;                 // true = you steer from the phone
+static int snakeDir = 0;                 // current heading
+static int8_t dirQ[2] = { -1, -1 };      // up to two queued turns (quick swipes are not lost)
+static float padManual = 64;
+
+void gameControl(int dir, int pad) {
+  if (dir >= 0 && dir < 4) {
+    if (dirQ[0] < 0) dirQ[0] = dir;
+    else if (dirQ[1] < 0) dirQ[1] = dir;
+  }
+  if (pad >= 0) padManual = constrain((float)pad, 10.0f, 118.0f);
+}
 
 static inline int cellX(uint16_t c) { return c % SW; }
 static inline int cellY(uint16_t c) { return c / SW; }
@@ -41,6 +55,7 @@ void snakeStart() {
   placeFood();
   snakeDead = false;
   snakeScore = 0;
+  snakeDir = 0; dirQ[0] = dirQ[1] = -1;
   snakeNext = millis() + 400;
 }
 
@@ -148,9 +163,19 @@ int snakeTick(uint32_t now, int* score) {
   *score = snakeScore;
   if (snakeDead) return (now - snakeDeadAt > 1200) ? 1 : 0;
   if (now < snakeNext) return 0;
-  snakeNext = now + max(45, 110 - snakeLen * 2);
+  snakeNext = now + (gameManual ? max(85, 150 - snakeLen * 2) : max(45, 110 - snakeLen * 2));
 
-  int next = chooseMove();
+  int next;
+  if (gameManual) {
+    if (dirQ[0] >= 0) {
+      if (dirQ[0] != (snakeDir + 2) % 4) snakeDir = dirQ[0];   // no turning back into yourself
+      dirQ[0] = dirQ[1]; dirQ[1] = -1;
+    }
+    next = neighbour(snake[0], snakeDir);
+  } else {
+    next = chooseMove();
+    for (int d = 0; d < 4; d++) if (next >= 0 && neighbour(snake[0], d) == next) snakeDir = d;
+  }
   uint16_t tail = snake[snakeLen - 1];
   if (next < 0 || (occ[next] && next != tail)) {
     snakeDead = true; snakeDeadAt = now;
@@ -213,7 +238,7 @@ void bricksStart() {
   bricksReset();
   bricksScore = 0; lives = 3; level = 1;
   ballSpeed = 70;                                // px per second
-  padX = padTarget = 64;
+  padX = padTarget = padManual = 64;
   bricksLast = millis();
   clearedAt = 0;
   serve(bricksLast);
@@ -239,12 +264,14 @@ int bricksTick(uint32_t now, int* score, int* event) {
   *score = bricksScore;
 
   // paddle AI: re-aim every ~150 ms with some error; limited speed
-  if (now >= aimNext) {
+  if (gameManual) {
+    padTarget = padManual;
+  } else if (now >= aimNext) {
     aimNext = now + 120 + random(80);
     if (ballVY > 0) padTarget = predictLanding() + random(-7, 8);
     else            padTarget = 64 + (ballX - 64) * 0.4f;
   }
-  float maxMove = 75 * dt;
+  float maxMove = (gameManual ? 260 : 75) * dt;
   padX += constrain(padTarget - padX, -maxMove, maxMove);
   padX = constrain(padX, 10.0f, 118.0f);
 
@@ -300,3 +327,6 @@ void bricksDraw(uint32_t now) {
   u8g2.drawStr(1, 5, b);
   if (clearedAt && (now / 200) % 2) drawSparkle(64, 32, 4);
 }
+
+int snakeScoreNow() { return snakeScore; }
+int bricksScoreNow() { return bricksScore; }

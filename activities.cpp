@@ -4,7 +4,7 @@
 #include <Preferences.h>
 
 Mode mode = MODE_FACE;
-const char* const MODE_NAMES[] = { "face", "menu", "focus", "timer", "snake", "bricks", "stats" };
+const char* const MODE_NAMES[] = { "face", "menu", "focus", "timer", "snake", "bricks", "stats", "phone" };
 
 static uint32_t modeStart = 0, lastActInput = 0;
 static bool selfPlay = false;                        // the bot started a game on its own
@@ -13,6 +13,7 @@ static uint32_t nextSelfPlay = 0;
 // ---------------- Stats (saved) ----------------
 static Preferences sp;
 static uint16_t focusToday = 0, focusTotal = 0, gamesPlayed = 0, snakeBest = 0, bricksBest = 0;
+static uint16_t youSnake = 0, youBricks = 0;           // your best scores (played from the phone)
 static uint32_t focusDay = 0;
 
 void statsLoad() {
@@ -20,6 +21,7 @@ void statsLoad() {
   focusToday = sp.getUShort("fToday", 0); focusTotal = sp.getUShort("fTotal", 0);
   focusDay = sp.getULong("fDay", 0);      gamesPlayed = sp.getUShort("games", 0);
   snakeBest = sp.getUShort("snake", 0);   bricksBest = sp.getUShort("bricks", 0);
+  youSnake = sp.getUShort("ySnake", 0);   youBricks = sp.getUShort("yBricks", 0);
   sp.end();
 }
 
@@ -28,6 +30,7 @@ static void statsSave() {
   sp.putUShort("fToday", focusToday); sp.putUShort("fTotal", focusTotal);
   sp.putULong("fDay", focusDay);      sp.putUShort("games", gamesPlayed);
   sp.putUShort("snake", snakeBest);   sp.putUShort("bricks", bricksBest);
+  sp.putUShort("ySnake", youSnake);   sp.putUShort("yBricks", youBricks);
   sp.end();
 }
 
@@ -40,7 +43,7 @@ static void countFocusSession() {
 }
 
 // ---------------- Menu ----------------
-static const char* const MENU_ITEMS[] = { "Focus", "Timer", "Snake", "Bricks", "Stats", "Wi-Fi", "Back" };
+static const char* const MENU_ITEMS[] = { "Focus", "Timer", "Snake", "Bricks", "Stats", "Phone", "Wi-Fi", "Back" };
 static const uint8_t MENU_COUNT = COUNT_OF(MENU_ITEMS);
 static uint8_t menuIdx = 0;
 
@@ -75,12 +78,14 @@ void enterMode(Mode m) {
   mode = m;
   modeStart = lastActInput = millis();
   clockShowUntil = 0;
+  gameManual = false;                               // games start with the bot playing
   switch (m) {
     case MODE_MENU:   menuIdx = 0; break;
     case MODE_FOCUS:  focusRun = 0; focusStartPhase(false); break;
     case MODE_TIMER:  cdRunning = cdPaused = cdAlarm = false; break;
     case MODE_SNAKE:  snakeStart(); break;
     case MODE_BRICKS: bricksStart(); break;
+    case MODE_PHONE:  phoneScreenOpen(); break;
     default: break;
   }
   Serial.printf("mode: %s%s\n", MODE_NAMES[m], selfPlay ? " (playing by itself)" : "");
@@ -97,6 +102,19 @@ static void exitToFace(ExprId reaction, uint32_t ms) {
 // Game over: gloat on a new best, sulk on a bad run
 static void gameOver(bool snakeGame, int score) {
   gamesPlayed++;
+  if (gameManual) {                                 // you played: the bot cheers you on
+    uint16_t& yours = snakeGame ? youSnake : youBricks;
+    uint16_t botBest = snakeGame ? snakeBest : bricksBest;
+    bool newBest = score > yours;
+    if (newBest) yours = score;
+    ExprId r = score > botBest ? E_SHOCKED : newBest ? E_EXCITED : score >= 3 ? E_HAPPY : E_GIGGLE;
+    statsSave();
+    fun = fminf(100, fun + 10); social = fminf(100, social + 5);
+    Serial.printf("game over (you): score %d, your best %u, bot best %u -> %s\n", score, yours, botBest, EXPRS[r].name);
+    gameManual = false;
+    exitToFace(r, 3000);
+    return;
+  }
   uint16_t& best = snakeGame ? snakeBest : bricksBest;
   static const ExprId GLOAT[] = { E_PROUD, E_EXCITED, E_LAUGH, E_MISCHIEVOUS };
   static const ExprId SULK[]  = { E_POUT, E_ANNOYED, E_GRUMPY, E_SIGH };
@@ -130,7 +148,8 @@ bool activityEvent(uint8_t e) {
           case 2: enterMode(MODE_SNAKE);  break;
           case 3: enterMode(MODE_BRICKS); break;
           case 4: enterMode(MODE_STATS);  break;
-          case 5: exitToFace(E_COUNT, 0); portalRequested = true; break;
+          case 5: enterMode(MODE_PHONE);  break;
+          case 6: exitToFace(E_COUNT, 0); portalRequested = true; break;
           default: exitToFace(E_COUNT, 0); break;
         }
       }
@@ -168,6 +187,7 @@ bool activityEvent(uint8_t e) {
       break;
 
     case MODE_STATS:
+    case MODE_PHONE:
       exitToFace(E_COUNT, 0);
       break;
     default: break;
@@ -192,6 +212,9 @@ void activityTick(uint32_t now) {
     case MODE_STATS:
       if (now - lastActInput > 10000) exitToFace(E_COUNT, 0);
       break;
+    case MODE_PHONE:
+      if (now - lastActInput > 60000) exitToFace(E_COUNT, 0);
+      break;
     case MODE_FOCUS:
       if (!focusPaused && now >= focusEnd) {
         if (!focusBreak) { focusRun++; countFocusSession(); celebrateUntil = now + 3000; focusStartPhase(true); }
@@ -210,13 +233,13 @@ void activityTick(uint32_t now) {
     case MODE_SNAKE: {
       int score;
       if (snakeTick(now, &score)) gameOver(true, score);
-      else if (selfPlay && now - modeStart > 60000) gameOver(true, score);
+      else if (selfPlay && !gameManual && now - modeStart > 60000) gameOver(true, score);
       break;
     }
     case MODE_BRICKS: {
       int score, ev;
       if (bricksTick(now, &score, &ev)) gameOver(false, score);
-      else if (selfPlay && now - modeStart > 60000) gameOver(false, score);
+      else if (selfPlay && !gameManual && now - modeStart > 60000) gameOver(false, score);
       break;
     }
     default: break;
@@ -228,6 +251,7 @@ uint8_t activityBrightness() {
   if (mode == MODE_FACE) return 0;
   if (mode == MODE_TIMER && cdAlarm) return cfg.bright;
   if (mode == MODE_FOCUS && millis() > celebrateUntil) return cfg.bright_idle;
+  if (mode == MODE_PHONE) return min((int32_t)160, cfg.bright);   // a bit softer so the QR code doesn't glow
   if (selfPlay) return cfg.bright_idle;
   return cfg.bright;
 }
@@ -314,6 +338,7 @@ void renderMode(uint32_t now) {
     }
     case MODE_SNAKE:  snakeDraw(now);  break;
     case MODE_BRICKS: bricksDraw(now); break;
+    case MODE_PHONE:  drawPhoneScreen(now); break;
     case MODE_STATS: {
       u8g2.setFont(u8g2_font_5x7_tf);
       u8g2.drawStr(2, 8, "STATS");
@@ -327,4 +352,35 @@ void renderMode(uint32_t now) {
     }
     default: break;
   }
+}
+
+// ---------------- Phone control ----------------
+void setGameManual(bool on) {
+  if (mode != MODE_SNAKE && mode != MODE_BRICKS) return;
+  gameManual = on;
+  lastActInput = millis();
+  if (on) selfPlay = false;                         // no 60 s limit while you play
+  Serial.printf("game: %s\n", on ? "you have control" : "bot plays");
+}
+
+void gameJson(JBuf& j) {
+  bool on = mode == MODE_SNAKE || mode == MODE_BRICKS;
+  j.key("game"); j.raw("{");
+  j.kb("on", on);
+  j.kv("type", mode == MODE_SNAKE ? "snake" : mode == MODE_BRICKS ? "bricks" : "none");
+  j.kb("manual", gameManual);
+  j.kv("score", (long)(mode == MODE_SNAKE ? snakeScoreNow() : mode == MODE_BRICKS ? bricksScoreNow() : 0));
+  j.kv("botSnake", (long)snakeBest); j.kv("botBricks", (long)bricksBest);
+  j.kv("youSnake", (long)youSnake);  j.kv("youBricks", (long)youBricks);
+  j.raw("}");
+  j.key("focus"); j.raw("{");
+  j.kv("today", (long)focusToday); j.kv("total", (long)focusTotal); j.kv("games", (long)gamesPlayed);
+  bool timing = mode == MODE_FOCUS || (mode == MODE_TIMER && cdRunning);
+  uint32_t now = millis(), left = 0;
+  if (mode == MODE_FOCUS) left = focusPaused ? focusLeft : (focusEnd > now ? focusEnd - now : 0);
+  else if (mode == MODE_TIMER && cdRunning) left = cdPaused ? cdLeft : (cdEnd > now ? cdEnd - now : 0);
+  j.kb("running", timing);
+  j.kv("left", (long)(left / 1000));
+  j.kb("brk", mode == MODE_FOCUS && focusBreak);
+  j.raw("}");
 }

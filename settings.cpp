@@ -49,6 +49,8 @@ static const Setting SETTINGS[] = {
   { "busy_ph",      &cfg.busy_ph,       2,    0,    6, "music acts per hour (busy slot + evening)" },
   { "busy_on",      &cfg.busy_on,      15,    0,   23, "busy slot starts (hour)" },
   { "busy_off",     &cfg.busy_off,     17,    0,   23, "busy slot ends (hour)" },
+  // phone page
+  { "phone_pin",    &cfg.phone_pin,     1,    0,    1, "1 = phone page needs the PIN shown on the bot" },
 };
 static const int SETTING_COUNT = sizeof(SETTINGS) / sizeof(SETTINGS[0]);
 
@@ -106,4 +108,16 @@ bool inHourWindow(int h, int on, int off) {
   if (on == off) return false;
   if (on < off) return h >= on && h < off;
   return h >= on || h < off;
+}
+
+// all settings for the phone page: [{"k":key,"v":value,"lo":min,"hi":max,"h":help}, ...]
+void settingsJson(JBuf& j) {
+  j.raw("[");
+  for (int i = 0; i < SETTING_COUNT; i++) {
+    const Setting& s = SETTINGS[i];
+    j.sep(); j.raw("{");
+    j.kv("k", s.key); j.kv("v", (long)*s.val); j.kv("lo", (long)s.lo); j.kv("hi", (long)s.hi); j.kv("h", s.help);
+    j.raw("}");
+  }
+  j.raw("]");
 }

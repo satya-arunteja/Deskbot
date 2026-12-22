@@ -12,7 +12,8 @@
 #define WEATHER_LON ""
 #endif
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
+#define BOT_NAME   "deskbot_satya!"           // shown on the phone page
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
 
@@ -44,6 +45,7 @@ struct Config {
   int32_t greet, welcome_h, seek_cap;
   int32_t focus_min, break_min, self_play, weather, weather_min;
   int32_t acts, music_s, music_ph, busy_ph, busy_on, busy_off;
+  int32_t phone_pin;
 };
 extern Config cfg;
 inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
@@ -65,7 +67,7 @@ enum Scene : uint8_t { SC_WAKE, SC_WIFI_SEARCH, SC_WIFI_OK, SC_WIFI_FAIL, SC_HI,
 enum Attn : uint8_t { AT_ACTIVE, AT_IDLE, AT_CLOCK, AT_NIGHT };
 enum : uint8_t { EV_TAP, EV_DTAP, EV_TTAP, EV_POKES, EV_LONG, EV_HOLD };
 enum Greeting : uint8_t { GREET_NONE, GREET_MORNING, GREET_WELCOME, GREET_SLEEPY };
-enum Mode : uint8_t { MODE_FACE, MODE_MENU, MODE_FOCUS, MODE_TIMER, MODE_SNAKE, MODE_BRICKS, MODE_STATS };
+enum Mode : uint8_t { MODE_FACE, MODE_MENU, MODE_FOCUS, MODE_TIMER, MODE_SNAKE, MODE_BRICKS, MODE_STATS, MODE_PHONE };
 enum WeatherKind : uint8_t { W_CLEAR, W_CLOUDY, W_FOG, W_RAIN, W_STORM, W_SNOW, W_HOT };
 struct Weather {
   bool valid;
@@ -300,6 +302,54 @@ void portalLoop();
 void drawPortal();
 bool savedWifi(String& ssid, String& pass);
 void forgetWifi();
+
+// Small JSON writer (fixed buffer, no heap)
+struct JBuf {
+  char* b; size_t cap, n;
+  JBuf(char* buf, size_t c) : b(buf), cap(c), n(0) { b[0] = 0; }
+  void raw(const char* s) { while (*s && n + 1 < cap) b[n++] = *s++; b[n] = 0; }
+  void num(long v) { char t[16]; snprintf(t, sizeof(t), "%ld", v); raw(t); }
+  void str(const char* s) {                       // quoted + escaped
+    raw("\"");
+    for (; *s && n + 2 < cap; s++) {
+      if (*s == '"' || *s == '\\') { b[n++] = '\\'; b[n++] = *s; }
+      else if ((uint8_t)*s >= 32) b[n++] = *s;
+    }
+    b[n] = 0; raw("\"");
+  }
+  void key(const char* k) { if (n && b[n - 1] != '{' && b[n - 1] != '[') raw(","); str(k); raw(":"); }
+  void kv(const char* k, long v) { key(k); num(v); }
+  void kv(const char* k, const char* v) { key(k); str(v); }
+  void kb(const char* k, bool v) { key(k); raw(v ? "true" : "false"); }
+  void sep() { if (n && b[n - 1] != '{' && b[n - 1] != '[') raw(","); }
+};
+
+// phoneui.cpp - message screen, QR screen, JSON for the phone page
+void showMessage(const char* text, int secs);
+bool messageShowing(uint32_t now);
+bool messageDismiss();
+void drawMessageScreen(uint32_t now);
+void drawPhoneScreen(uint32_t now);
+void phoneScreenOpen();
+uint16_t phonePin();
+void phoneNewPin();
+const char* phoneUrl();
+void stateJson(JBuf& j);
+void infoJson(JBuf& j);
+// phone.cpp - web server on the home Wi-Fi
+void phoneTick();
+// input.cpp
+void runCommand(char* cmd);
+// settings.cpp
+void settingsJson(JBuf& j);
+// games / activities (phone control)
+extern bool gameManual;
+void gameControl(int dir, int pad);
+void setGameManual(bool on);
+void gameJson(JBuf& j);
+int snakeScoreNow();
+int bricksScoreNow();
+const char* actName();
 
 // acts.cpp - animated stories on the face (music act)
 bool actRunning();

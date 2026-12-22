@@ -326,3 +326,5 @@ void actStatus() {
                 ACT_NAMES[act], cfg.acts ? "on" : "off", (long)cfg.music_ph, (long)cfg.busy_ph,
                 (long)cfg.busy_on, (long)cfg.busy_off, (long)cfg.music_s);
 }
+
+const char* actName() { return ACT_NAMES[act]; }

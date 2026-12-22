@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.2.0 — Phone page
+- The bot serves its own control page on your Wi-Fi (no app, no internet): Menu → Phone shows a QR code, the address and a PIN
+- Page: live mood face, needs, weather; quick actions (music, pet, hi, clock, wake/sleep); messages; moods; all 40 expressions; games with take-control (d-pad / swipe for Snake, slider for Bricks); focus and timer; every setting as a slider or switch
+- Messages up to 80 characters, shown for 10 s, 30 s or until you tap; text size adapts to the length
+- Your best game scores are kept separately from the bot's
+- Commands: `phone`, `pin`, `phone newpin`, `msg <text>`, `msg off`. Setting: `phone_pin`
+
 ## v1.1.0 — Acts: music
 - Act engine: step-by-step animated stories on the face, eyes that follow moving things, whole-face nod and sway, faster face changes during an act
 - Music act: the hand fetches the headset from the hidden right corner, puts it on, the bot nods to the beat with notes, then puts it back

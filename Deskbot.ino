@@ -43,6 +43,7 @@ void loop() {
   activityTick(now);
   weatherTick(now);
   actTick(now);
+  phoneTick();
 
   uint32_t fm = frameMs();
   if (now - lastFrame >= fm) {

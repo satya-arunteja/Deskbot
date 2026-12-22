@@ -149,6 +149,8 @@ void render(uint32_t now) {
 
   if (portalActive) {
     drawPortal();
+  } else if (scene == SC_FACE && messageShowing(now)) {
+    drawMessageScreen(now);
   } else if (scene == SC_FACE && mode != MODE_FACE) {
     renderMode(now);
   } else if (scene == SC_FACE) {
