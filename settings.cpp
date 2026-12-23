@@ -59,6 +59,8 @@ static const Setting SETTINGS[] = {
   { "nap_min",      &cfg.nap_min,       3,    1,   30, "nap length (minutes)" },
   // eyes
   { "curiosity",    &cfg.curiosity,     1,    0,    1, "1 = the outer eye grows when looking far to the side" },
+  { "sky",          &cfg.sky,           1,    0,    1, "1 = sky act: looks up at the weather" },
+  { "sky_ph",       &cfg.sky_ph,        1,    0,    4, "sky acts per hour (30 min apart; also when rain starts or stops)" },
   // Spotify (needs SPOTIFY_* in secrets.h)
   { "spotify",      &cfg.spotify,       1,    0,    1, "1 = headset on when your Spotify is playing" },
   { "sp_poll",      &cfg.sp_poll,       8,    5,   60, "seconds between Spotify checks" },

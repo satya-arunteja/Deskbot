@@ -231,9 +231,10 @@ void simTrace(uint32_t t, bool hand, float hx, float hy, bool hs, float cx, floa
 #endif
 
 // ---------------- Public ----------------
-bool actRunning() { return act != ACT_NONE || bedRunning(); }
+bool actRunning() { return act != ACT_NONE || bedRunning() || skyRunning(); }
 
 void actStartMusic(uint32_t now) {
+  skyStop();
   startTimeline((uint32_t)cfg.music_s * 1000UL);
   act = ACT_MUSIC; actT0 = now; lastMusic = now; musicHold = false;
   Serial.printf("act: music (%ld s)\n", (long)cfg.music_s);
@@ -241,15 +242,17 @@ void actStartMusic(uint32_t now) {
 
 // your Spotify is playing: headset on, and it stays on until the music stops
 static void actStartMusicHold(uint32_t now) {
+  skyStop();
   startTimeline(6UL * 3600UL * 1000UL);
   act = ACT_MUSIC; actT0 = now; lastMusic = now; musicHold = true; titleTrack = 0;
   Serial.println("act: music (your Spotify)");
 }
 
-void actStop() { if (act != ACT_NONE) { act = ACT_NONE; musicHold = false; faceOffX = faceOffY = 0; } }
+void actStop() { skyStop(); if (act != ACT_NONE) { act = ACT_NONE; musicHold = false; faceOffX = faceOffY = 0; } }
 
 // a touch during the act: if the headset is on, skip to taking it off; otherwise just stop
 void actInterrupt(uint32_t now) {
+  if (skyRunning()) { skyInterrupt(now); return; }
   if (act != ACT_MUSIC) return;
   uint32_t t = now - actT0;
   if (musicHold && t < phaseEnd[P_LISTEN]) {
@@ -263,6 +266,7 @@ void actInterrupt(uint32_t now) {
 // called from faceTarget(): which expression to show and where to look
 bool actFace(uint32_t now, ExprId& want, uint16_t& fx) {
   if (bedRunning()) return bedFace(now, want, fx);
+  if (skyRunning()) return skyFace(now, want, fx);
   if (act == ACT_NONE) return false;
   uint32_t t = now - actT0;
   if (t >= phaseEnd[P_COUNT - 1]) { actStop(); Serial.println("act: done"); return false; }
@@ -281,6 +285,7 @@ bool actFace(uint32_t now, ExprId& want, uint16_t& fx) {
 // called from render() after the eyes and effects
 void actDraw(uint32_t now) {
   if (bedRunning()) { bedDraw(now); return; }
+  if (skyRunning()) { skyDraw(now); return; }
   if (act == ACT_NONE) return;
   uint32_t t = now - actT0;
   Pose o; musicPose(t, o);
@@ -355,6 +360,7 @@ void actTick(uint32_t now) {
     actStartMusicHold(now);
     return;
   }
+  if (!actRunning() && skyTick(now)) return;
   if (!cfg.acts || actRunning()) return;
   if (now < nextRoll) return;
   nextRoll = now + 60000;
@@ -362,6 +368,7 @@ void actTick(uint32_t now) {
   if (attention == AT_NIGHT || attention == AT_CLOCK || inQuiet()) return;
   if (now < reactionUntil || now - lastInteraction < 20000) return;   // not while you're playing with it
   if (lastMusic && now - lastMusic < 20UL * 60000UL) return;           // at least 20 min apart
+  if (skyLastEnd() && now - skyLastEnd() < 5UL * 60000UL) return;      // not right after the sky act
   float perHour = busyTime() ? cfg.busy_ph : cfg.music_ph;
   float chance = perHour / 60.0f * moodFactor() * weatherFactor() * userMoodFactor();
   if (random(10000) < (long)(chance * 10000)) actStartMusic(now);
@@ -375,4 +382,4 @@ void actStatus() {
                 (long)cfg.busy_on, (long)cfg.busy_off, (long)cfg.music_s);
 }
 
-const char* actName() { return bedRunning() ? bedName() : ACT_NAMES[act]; }
+const char* actName() { return bedRunning() ? bedName() : skyRunning() ? "sky" : ACT_NAMES[act]; }

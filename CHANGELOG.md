@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.5.0 - sky act
+- New act: the bot looks up at the sky. The face shrinks a little and moves down, the sky lowers in,
+  the eyes follow what moves, and the sky lifts away again (16-20 s). It uses the weather we already fetch:
+  - clear: sun with turning rays; a cloud covers it (pout) and the sun peeks out again
+  - cloudy: clouds at three depths (far = small and slow, near = big and fast); the sun or moon comes out
+  - rain: rain falls on the face (blink, pout), the hand brings an umbrella, drops splash on it
+  - storm: lightning flash, thunder shakes the face (shocked), then scared
+  - fog: mist over the face (squint), the hand wipes it away
+  - hot (35 C and up): big sun, heat shimmer, sweat drop, the hand fans the face
+  - night (clear): moon, twinkling stars, shooting stars the eyes chase
+- When: `sky_ph` times per hour (default 1, at least 30 min apart), and soon after the weather turns to rain
+  or a storm, or the rain stops. A touch ends it early. Not at night, in quiet hours or while you're playing.
+- New settings: `sky` (on/off), `sky_ph`. New command: `act sky [clear|cloudy|rain|storm|fog|hot|night]`.
+- Phone page: "Sky" button under Quick.
+- The short weather moments no longer start while an act is running.
+
 ## v1.4.4 — Menu fix
 - Bug: in the menu, 2-3 quick taps opened the highlighted item, so tapping quickly toward "Phone" kept starting Focus/Timer/games
 - Now every tap moves one item (5 quick taps = 5 items) and a long press chooses. "Back" or 15 s without input closes the menu

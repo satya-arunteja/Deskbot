@@ -21,7 +21,7 @@
 #define SPOTIFY_REFRESH_TOKEN ""
 #endif
 
-#define FW_VERSION "1.4.4"
+#define FW_VERSION "1.5.0"
 #define BOT_NAME   "deskbot_satya!"           // default name; change it any time from the phone or with: name <text>
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
@@ -57,6 +57,7 @@ struct Config {
   int32_t phone_pin;
   int32_t bed_time, bed_dark, nap_on, nap_off, nap_min;
   int32_t curiosity, spotify, sp_poll, sp_title;
+  int32_t sky, sky_ph;
 };
 extern Config cfg;
 inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
@@ -418,6 +419,16 @@ void httpsGive();
 // acts.cpp - animated stories on the face (music act)
 bool actRunning();
 void actStartMusic(uint32_t now);
+// sky.cpp - the sky act (looks up at the weather)
+bool skyRunning();
+void skyStart(const char* what, uint32_t now);   // "" = from the weather, or clear/cloudy/rain/storm/fog/hot/night
+void skyStop();
+void skyInterrupt(uint32_t now);
+bool skyFace(uint32_t now, ExprId& want, uint16_t& fx);
+void skyDraw(uint32_t now);
+bool skyTick(uint32_t now);
+uint32_t skyLastEnd();
+const char* skyName();
 void actStop();
 void actInterrupt(uint32_t now);
 bool actFace(uint32_t now, ExprId& want, uint16_t& fx);

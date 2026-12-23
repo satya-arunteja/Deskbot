@@ -110,7 +110,7 @@ static void printHelp() {
   Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
-  Serial.println("  act | act music | act nap | act bed | act wake | act stop | peek");
+  Serial.println("  act | act music | act sky [clear|cloudy|rain|storm|fog|hot|night] | act nap | act bed | act wake | act stop | peek");
   Serial.println("  spotify | spotify now");
   Serial.println("  phone (QR code) | pin | phone newpin | msg <text> | msg off | name [text] | name reset");
   Serial.println("  brain | brain save | brain reset | unlock all");
@@ -173,6 +173,8 @@ void runCommand(char* cmd) {
   }
   else if (!strcmp(cmd, "wifi setup"))   { portalRequested = true; }
   else if (!strcmp(cmd, "wifi forget"))  forgetWifi();
+  else if (!strcmp(cmd, "act sky"))      skyStart("", millis());
+  else if (!strncmp(cmd, "act sky ", 8))  skyStart(cmd + 8, millis());
   else if (!strcmp(cmd, "act music"))    { if (scene != SC_FACE) goScene(SC_FACE); actStartMusic(millis()); }
   else if (!strcmp(cmd, "act stop"))     { if (bedRunning()) bedWakeNow(); else { actStop(); Serial.println("act: stopped"); } }
   else if (!strcmp(cmd, "act nap"))      bedStart(BED_NAP);

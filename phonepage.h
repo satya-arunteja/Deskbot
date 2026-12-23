@@ -104,9 +104,9 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
     <h2>Quick</h2>
     <div class="row">
       <button class="big acc" data-c="act music">Music</button>
+      <button class="big" data-c="act sky">Sky</button>
       <button class="big" data-c="tap">Pet</button>
       <button class="big" data-c="hi">Hi</button>
-      <button class="big" data-c="clock">Clock</button>
     </div>
     <div class="row" style="margin-top:8px">
       <button class="big" data-c="act nap">Nap</button>
@@ -115,6 +115,7 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
       <button class="big" data-c="wake">Wake</button>
     </div>
     <div class="row" style="margin-top:8px">
+      <button class="big" data-c="clock">Clock</button>
       <button class="big" data-c="act stop">Stop act</button>
       <button class="big" data-c="face">Face</button>
     </div>

@@ -131,7 +131,7 @@ int sunriseMinutes() { return (weather.valid && weather.sunriseMin > 0) ? weathe
 
 // Every few minutes, while you're around, the bot "notices" the weather
 void weatherTick(uint32_t now) {
-  if (!weather.valid || !cfg.weather || scene != SC_FACE || mode != MODE_FACE) return;
+  if (!weather.valid || !cfg.weather || scene != SC_FACE || mode != MODE_FACE || actRunning()) return;
   if (attention != AT_ACTIVE || now < reactionUntil || clockK > 0) return;
   if (nextMoment == 0) { nextMoment = now + random(60000, 180000); return; }
   if (now < nextMoment) return;
