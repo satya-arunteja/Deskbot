@@ -1,5 +1,21 @@
 # Changelog
 
+## v1.6.0 - phone page update
+- Live screen: the page shows the bot's real screen, 5 times a second (`/api/screen`, 1 KB per frame).
+  Turn it off with "Live screen"; it pauses by itself when the page is in the background.
+- Note this: saves what the bot shows right now (screen picture, expression, act, mood, version) plus your
+  words. Notes stay only on the phone; "Copy text" or "Download" (one HTML file with the pictures) to share.
+- Also at http://deskbot.local (the name OTA already announces); shown on the QR screen too.
+- Now playing: a bar under Quick shows the running act (e.g. "Sky - rain") with progress and Stop.
+  Sky button: tap = from the weather, hold = pick a kind.
+- You: tell the bot how you are (busy, tired, happy, low, normal) for 4 h. Busy/tired/low: fewer acts, no
+  looking for you; happy: more acts and joyful moments; low: gentler moments. Command: `you <mood>`.
+- Day: bedtime, night, quiet, nap and busy windows on one 24 h bar; drag the dots, Save like Settings.
+- Messages: the last 5 sent and up to 8 kept quick messages (star), kept on the phone.
+- Look: Cards, Pills, Calm or Glass, per phone.
+- Add to Home screen: manifest and icon (`/manifest.json`, `/icon.png`, drawn by tools/make_icon.py).
+  The bot serves plain http, so phones add a shortcut, not a full app.
+
 ## v1.5.0 - sky act
 - New act: the bot looks up at the sky. The face shrinks a little and moves down, the sky lowers in,
   the eyes follow what moves, and the sky lifts away again (16-20 s). It uses the weather we already fetch:

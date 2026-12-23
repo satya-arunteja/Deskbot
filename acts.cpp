@@ -344,7 +344,7 @@ static float weatherFactor() {
     default: return 1.0f;
   }
 }
-static float userMoodFactor() { return 1.0f; }                   // placeholder: set from the phone later
+static float userMoodFactor() { return userActFactor(); }        // your mood, from the phone (you.cpp)
 
 static bool busyTime() {
   struct tm ti;
@@ -375,6 +375,13 @@ void actTick(uint32_t now) {
 }
 
 bool actMusicHold() { return act == ACT_MUSIC && musicHold; }
+
+int actProgress() {
+  if (skyRunning()) return skyProgress();
+  if (act != ACT_MUSIC || musicHold) return -1;
+  uint32_t t = millis() - actT0, end = phaseEnd[P_COUNT - 1];
+  return end ? (int)min(100UL, (unsigned long)t * 100UL / end) : -1;
+}
 
 void actStatus() {
   Serial.printf("act: %s, acts %s, music %ld/h (busy %ld/h, %ld-%ld h + evening), %ld s\n",

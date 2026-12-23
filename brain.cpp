@@ -183,7 +183,7 @@ void brainTick(uint32_t now) {
   uint32_t away = now - lastInteraction;
   if (now >= nextSeekCheck) {
     nextSeekCheck = now + 5UL * 60 * 1000;
-    if (social < 30 && !inQuiet() && attention != AT_NIGHT && !asleep &&
+    if (social < 30 && !inQuiet() && attention != AT_NIGHT && !asleep && !userNoSeek() &&
         away > 10UL * 60 * 1000 && away < 90UL * 60 * 1000 &&
         seeksThisHour < cfg.seek_cap && random(100) < 50) {
       static const ExprId SEEK[] = { E_LONELY, E_CURIOUS, E_POUT };

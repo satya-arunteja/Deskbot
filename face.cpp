@@ -185,12 +185,12 @@ static void updateIdleLife(uint32_t now) {
   if (nextIdle == 0) { nextIdle = now + random(8000, 20000); return; }
   uint8_t moodBit = 1 << mood;
   int total = 0;
-  for (auto& a : IDLE_ACTS) if ((a.moods & moodBit) && exprUnlocked(a.e)) total += a.weight;
+  for (auto& a : IDLE_ACTS) if ((a.moods & moodBit) && exprUnlocked(a.e)) total += userIdleWeight(a.e, a.weight);
   if (total > 0) {
     int r = random(total);
     for (auto& a : IDLE_ACTS) {
       if (!(a.moods & moodBit) || !exprUnlocked(a.e)) continue;
-      if ((r -= a.weight) < 0) {
+      if ((r -= userIdleWeight(a.e, a.weight)) < 0) {
         idleExpr = a.e;
         idleUntil = now + a.ms + random(-300, 400);
         variantOf = E_COUNT;
@@ -199,7 +199,7 @@ static void updateIdleLife(uint32_t now) {
       }
     }
   }
-  nextIdle = now + (inQuiet() ? random(20000, 45000) : random(8000, 20000));
+  nextIdle = now + (uint32_t)((inQuiet() ? random(20000, 45000) : random(8000, 20000)) * userIdleGap());
 }
 
 // ---------------- Which expression the face shows (SC_FACE only) ----------------

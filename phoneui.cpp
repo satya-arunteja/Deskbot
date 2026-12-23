@@ -189,13 +189,14 @@ void drawPhoneScreen(uint32_t now) {
   u8g2.drawStr(tx, 13, "Scan to");
   u8g2.drawStr(tx, 24, "control");
   u8g2.setFont(u8g2_font_4x6_tf);
-  u8g2.drawStr(tx, 37, "or open:");
+  u8g2.drawStr(tx, 35, "or open:");
   String ip = WiFi.localIP().toString();
-  u8g2.drawStr(tx, 45, ip.c_str());
+  u8g2.drawStr(tx, 42, ip.c_str());
+  u8g2.drawStr(tx, 49, HOSTNAME ".local");
   if (cfg.phone_pin) {
     char b[12]; snprintf(b, sizeof(b), "PIN %u", phonePin());
     u8g2.setFont(u8g2_font_6x10_tf);
-    u8g2.drawStr(tx, 58, b);
+    u8g2.drawStr(tx, 60, b);
   }
 }
 
@@ -211,6 +212,10 @@ void stateJson(JBuf& j) {
   j.kv("expr", EXPRS[shownExpr].name);
   j.kv("mode", MODE_NAMES[mode]);
   j.kv("act", actName());
+  j.kv("actk", skyRunning() ? skyName() : "");
+  j.kv("actp", (long)actProgress());
+  j.kv("you", userMoodName());
+  j.kv("youm", userMoodMinutesLeft());
   j.kb("asleep", asleep);
   j.kb("msg", msgOn);
   j.kv("energy", (long)energy); j.kv("social", (long)social); j.kv("fun", (long)fun);

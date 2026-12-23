@@ -110,6 +110,7 @@ static void printHelp() {
   Serial.println("  replay | hi | sleep | wake | fps | wifi | help");
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
+  Serial.println("  you [busy|tired|happy|low|none]   your mood (4 h)");
   Serial.println("  act | act music | act sky [clear|cloudy|rain|storm|fog|hot|night] | act nap | act bed | act wake | act stop | peek");
   Serial.println("  spotify | spotify now");
   Serial.println("  phone (QR code) | pin | phone newpin | msg <text> | msg off | name [text] | name reset");
@@ -192,6 +193,8 @@ void runCommand(char* cmd) {
   else if (!strcmp(cmd, "phone newpin")) phoneNewPin();
   else if (!strcmp(cmd, "name"))         Serial.printf("name: %s\n", botName());
   else if (!strcmp(cmd, "name reset"))   setBotName(BOT_NAME);
+  else if (!strncmp(cmd, "you ", 4))     setUserMood(cmd + 4);
+  else if (!strcmp(cmd, "you"))          Serial.printf("you: %s (%ld min left)\n", userMoodName(), userMoodMinutesLeft());
   else if (!strncmp(cmd, "name ", 5))    { if (!setBotName(cmd + 5)) Serial.println("name: needs at least one letter"); }
   else if (!strcmp(cmd, "pin"))          Serial.printf("phone: %s, PIN %u%s\n", phoneUrl(), phonePin(), cfg.phone_pin ? "" : " (not required)");
   else if (!strcmp(cmd, "weather now"))  { weatherRefresh(); Serial.println("weather: refreshing..."); }

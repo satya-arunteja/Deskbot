@@ -1,5 +1,6 @@
 // phonepage.h - the phone page, served by the bot itself (phone.cpp).
 // Plain HTML/CSS/JS, no internet needed. Edit freely: it is just a web page in a string.
+// Kept only on the phone (localStorage): PIN, notes, quick/recent messages, look, live on/off.
 #pragma once
 const char PHONE_PAGE[] PROGMEM = R"HTML(<!doctype html>
 <html lang="en"><head>
@@ -9,6 +10,8 @@ const char PHONE_PAGE[] PROGMEM = R"HTML(<!doctype html>
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <title>deskbot</title>
+<link rel="manifest" href="/manifest.json"><link rel="apple-touch-icon" href="/icon.png"><link rel="icon" href="/icon.png">
+<script>try{document.documentElement.dataset.look=localStorage.getItem('look')||'cards'}catch(e){}</script>
 <style>
 :root{--bg:#0c0d11;--card:#17191f;--card2:#1f222a;--line:#2a2e38;--text:#eef1f7;--dim:#8d93a3;--acc:#8fd3ff;--acc2:#c3a6ff;--ok:#7be0a6;--bad:#ff8a8a;--r:22px}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -81,6 +84,65 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
 #pin{position:fixed;inset:0;background:rgba(5,6,9,.92);display:flex;align-items:center;justify-content:center;z-index:10}
 #pin .card{width:min(330px,90vw);text-align:center}
 #pin input{font:600 28px system-ui;letter-spacing:10px;text-align:center;width:100%;padding:12px;margin:12px 0;color:var(--text);background:var(--card2);border:1px solid var(--line);border-radius:16px}
+
+/* live screen */
+.scrw{position:relative;margin-bottom:12px}
+#scr{display:block;width:100%;aspect-ratio:2/1;image-rendering:pixelated;image-rendering:crisp-edges;background:#000;border-radius:14px;border:1px solid var(--line)}
+#scr.dark{opacity:.25}#scr.dark+.scrtag{display:block}
+.scrtag{display:none;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:11px;color:var(--dim);background:rgba(0,0,0,.55);padding:2px 7px;border-radius:8px}
+.tools{display:flex;gap:8px;margin:-2px 0 12px}
+.tools button{flex:1;padding:8px;font-size:14px;border-radius:12px}
+.chip.on{border-color:var(--ok);color:var(--ok)}
+/* now doing */
+#now{margin:0 0 12px;padding:10px 12px;background:var(--card2);border:1px solid var(--line);border-radius:14px}
+#now .bar{margin-top:7px}#now .bar i{transition:width 1.5s linear}
+#now.endless .bar i{width:35%!important;animation:slide 1.6s ease-in-out infinite alternate}
+@keyframes slide{from{margin-left:0}to{margin-left:65%}}
+.hold{position:relative}.hold small{position:absolute;left:0;right:0;bottom:3px;font-size:9px;line-height:1;color:var(--dim);white-space:nowrap}
+.acc .hold small,.acc small{color:#06121b}
+/* sheets */
+.sheet{position:fixed;inset:0;background:rgba(5,6,9,.75);display:flex;align-items:flex-end;justify-content:center;z-index:12;backdrop-filter:blur(3px)}
+.sheet .card{width:min(520px,100vw);border-radius:22px 22px 0 0;padding:16px 16px calc(18px + env(safe-area-inset-bottom));animation:up .22s ease}
+@keyframes up{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}
+.sheet textarea{height:70px}
+.meta{font-size:12px;color:var(--dim);margin:4px 0 10px}
+/* notes */
+.nt{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:flex-start}.nt:first-child{border-top:0}
+.nt canvas{width:96px;height:48px;image-rendering:pixelated;background:#000;border-radius:8px;flex:none}
+.nt .x{margin-left:auto;padding:4px 9px;font-size:13px;border-radius:10px}
+.nt .tx{font-size:14px}.nt .mt{font-size:11px;color:var(--dim)}
+/* messages */
+.mchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.mchips .chip{font-size:13px;padding:6px 10px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mchips .chip b{margin-left:6px;color:var(--dim);font-weight:400}
+.lbl{font-size:11px;color:var(--dim);margin-top:10px;text-transform:uppercase;letter-spacing:.6px}
+/* day timeline */
+.tl{position:relative;height:66px;margin:10px 4px 4px;touch-action:none;user-select:none}
+.lane{position:absolute;left:0;right:0;height:9px;border-radius:5px;background:var(--card2)}
+.seg{position:absolute;top:0;bottom:0;border-radius:5px;opacity:.55}
+.lane.sel .seg{opacity:1}
+.hd{position:absolute;width:22px;height:22px;margin:-7px 0 0 -11px;border-radius:50%;background:var(--text);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--acc)}
+.mark{position:absolute;top:-4px;bottom:10px;width:2px;margin-left:-1px;border-radius:2px}
+.ticks{position:absolute;left:0;right:0;bottom:-4px;height:12px;font-size:10px;color:var(--dim)}
+.ticks span{position:absolute;transform:translateX(-50%)}
+.rd{font-size:14px;margin-top:10px;min-height:20px}.rd b{color:var(--acc)}
+/* looks */
+html[data-look=pill]{--r:28px;--acc:#ffd37a;--acc2:#9fe6c5;--card:#16181d;--card2:#22252d}
+html[data-look=pill] .card{border:0}
+html[data-look=pill] button,html[data-look=pill] .chip{border-radius:999px}
+html[data-look=pill] button.big{border-radius:999px;padding:15px 8px}
+html[data-look=pill] #scr{border-radius:24px}
+html[data-look=calm]{--bg:#111316;--card:#111316;--card2:#191c21;--line:#24282f;--acc:#b8c8d8;--acc2:#d6c9b4;--dim:#7c828d}
+html[data-look=calm] .grid{gap:0}
+html[data-look=calm] .card{border:0;border-bottom:1px solid var(--line);border-radius:0;padding:18px 4px}
+html[data-look=calm] h2{text-transform:none;letter-spacing:0;font-size:16px;color:var(--text);font-weight:600}
+html[data-look=calm] button,html[data-look=calm] .chip{background:transparent}
+html[data-look=calm] button.acc{background:var(--acc)}
+html[data-look=calm] .chip.sel{background:var(--acc2)}
+html[data-look=glass]{--card:rgba(255,255,255,.07);--card2:rgba(255,255,255,.08);--line:rgba(255,255,255,.13);--acc:#9be4ff;--acc2:#d0b3ff}
+html[data-look=glass] body{background:radial-gradient(120% 60% at 0% 0%,#2a1d55 0%,transparent 60%),radial-gradient(120% 70% at 100% 40%,#0f3a52 0%,transparent 60%),radial-gradient(100% 60% at 30% 100%,#3a1838 0%,transparent 60%),#0a0b10;background-attachment:fixed}
+html[data-look=glass] .card{-webkit-backdrop-filter:blur(18px) saturate(140%);backdrop-filter:blur(18px) saturate(140%)}
+html[data-look=glass] .sheet .card,html[data-look=glass] #modal .card,html[data-look=glass] #rename .card{background:#1a1c26}
 </style></head><body>
 
 <div class="top">
@@ -90,7 +152,9 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
 
 <div class="grid">
   <div class="card wide">
-    <div class="face" id="face"><div class="eye"></div><div class="eye"></div></div>
+    <div class="scrw" id="scrw"><canvas id="scr" width="128" height="64"></canvas><span class="scrtag" id="scrtag">live</span></div>
+    <div class="face hide" id="face"><div class="eye"></div><div class="eye"></div></div>
+    <div class="tools"><button id="livebtn" class="chip on">&#9679; Live screen</button><button id="notebtn">&#9998; Note this</button></div>
     <div class="row" style="justify-content:space-between">
       <div><div class="big-num" id="mood">-</div><div class="sub" id="expr">-</div><div class="sub hide" id="song" style="color:var(--acc)"></div></div>
       <div style="text-align:right"><div class="big-num" id="temp">-</div><div class="sub" id="wx">weather</div></div>
@@ -102,9 +166,10 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
 
   <div class="card wide">
     <h2>Quick</h2>
+    <div id="now" class="hide"><div class="row" style="justify-content:space-between"><span><span class="sub">Now:</span> <b id="nowt">-</b></span><button data-c="act stop" style="padding:5px 11px;font-size:13px;border-radius:10px">Stop</button></div><div class="bar"><i id="nowb"></i></div></div>
     <div class="row">
       <button class="big acc" data-c="act music">Music</button>
-      <button class="big" data-c="act sky">Sky</button>
+      <button class="big hold" id="skybtn">Sky<small>hold for more</small></button>
       <button class="big" data-c="tap">Pet</button>
       <button class="big" data-c="hi">Hi</button>
     </div>
@@ -131,8 +196,19 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
       <div class="chips" id="mdur">
         <span class="chip" data-s="10">10 s</span><span class="chip sel" data-s="30">30 s</span><span class="chip" data-s="0">Until tap</span>
       </div>
-      <button class="acc" id="msend" style="margin-left:auto">Send</button>
+      <button id="mstar" style="margin-left:auto;padding:10px 13px" title="Keep as a quick message" aria-label="Keep as a quick message">&#9734;</button>
+      <button class="acc" id="msend">Send</button>
     </div>
+    <div class="lbl hide" id="plbl">Quick messages</div><div class="mchips" id="presets"></div>
+    <div class="lbl hide" id="rlbl">Recent</div><div class="mchips" id="recent"></div>
+  </div>
+
+  <div class="card wide">
+    <h2>You</h2>
+    <div class="chips" id="you">
+      <span class="chip" data-u="none">normal</span><span class="chip" data-u="busy">busy</span><span class="chip" data-u="tired">tired</span><span class="chip" data-u="happy">happy</span><span class="chip" data-u="low">low</span>
+    </div>
+    <div class="sub" id="youh" style="margin-top:8px">How you feel changes how the bot behaves. Lasts 4 h.</div>
   </div>
 
   <div class="card wide">
@@ -183,6 +259,28 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
 
   <div class="card wide">
     <div class="shead">
+      <h2 style="margin:0">Day</h2>
+      <div class="sbtn off" id="dbtn"><button id="dcancel">Cancel</button><button class="acc" id="dsave">Save</button></div>
+    </div>
+    <div class="chips" id="dwin" style="margin-top:10px"></div>
+    <div class="tl" id="tl"></div>
+    <div class="rd" id="drd">Pick one above, then drag its dots.</div>
+  </div>
+
+  <div class="card wide">
+    <div class="shead">
+      <h2 style="margin:0;cursor:pointer" id="ntog">Notes &#9662;</h2>
+      <span class="sub" id="ncount">0</span>
+    </div>
+    <div id="nbody" class="hide">
+      <div class="sub" style="margin:8px 0">Kept only on this phone. Copy or download them to share.</div>
+      <div id="nlist"></div>
+      <div class="row" style="margin-top:10px"><button class="big" id="ncopy">Copy text</button><button class="big" id="ndl">Download</button><button class="big" id="nclr" style="color:var(--bad)">Clear</button></div>
+    </div>
+  </div>
+
+  <div class="card wide">
+    <div class="shead">
       <h2 style="margin:0;cursor:pointer" id="stog">Settings &#9662;</h2>
       <div class="sbtn off" id="sbtn"><button id="scancel">Cancel</button><button class="acc" id="ssave">Save</button></div>
     </div>
@@ -192,7 +290,14 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
     </div>
   </div>
 
-  <div class="card wide sub" id="about">-</div>
+  <div class="card wide">
+    <h2>Look</h2>
+    <div class="chips" id="looks"><span class="chip" data-l="cards">Cards</span><span class="chip" data-l="pill">Pills</span><span class="chip" data-l="calm">Calm</span><span class="chip" data-l="glass">Glass</span></div>
+    <div class="sub" style="margin-top:8px">Only changes this phone's page.</div>
+  </div>
+
+  <div class="card wide sub"><div id="about">-</div>
+    <div style="margin-top:6px">Also at <b id="mdns">deskbot.local</b>. To keep it like an app: browser menu &rsaquo; <i>Add to Home screen</i>.</div></div>
 </div>
 
 <div id="pin" class="hide"><div class="card">
@@ -211,6 +316,18 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
   <input id="rnv" maxlength="24" autocomplete="off">
   <div class="count" id="rnc" style="text-align:right;margin-bottom:12px">0/24</div>
   <div class="row"><button class="big" id="rnno">Cancel</button><button class="big acc" id="rnyes">Save</button></div>
+</div></div>
+<div id="skysheet" class="sheet hide"><div class="card">
+  <h2>Sky</h2>
+  <div class="chips" id="skyk"><span class="chip sel" data-k="">from the weather</span><span class="chip" data-k="clear">clear</span><span class="chip" data-k="cloudy">cloudy</span><span class="chip" data-k="rain">rain</span><span class="chip" data-k="storm">storm</span><span class="chip" data-k="fog">fog</span><span class="chip" data-k="hot">hot</span><span class="chip" data-k="night">night</span></div>
+  <div class="row" style="margin-top:14px"><button class="big" id="skyno">Close</button></div>
+</div></div>
+<div id="notesheet" class="sheet hide"><div class="card">
+  <h2>Note this</h2>
+  <canvas id="nshot" width="128" height="64" style="width:100%;aspect-ratio:2/1;image-rendering:pixelated;background:#000;border-radius:12px"></canvas>
+  <div class="meta" id="nmeta">-</div>
+  <textarea id="ntext" maxlength="200" placeholder="What looks off? (optional)"></textarea>
+  <div class="row" style="margin-top:10px"><button class="big" id="nno">Cancel</button><button class="big acc" id="nyes">Save note</button></div>
 </div></div>
 <div id="toast"></div>
 
@@ -244,7 +361,7 @@ $('#msg').addEventListener('input',e=>{
 });
 $('#mdur').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;$$('#mdur .chip').forEach(x=>x.classList.remove('sel'));c.classList.add('sel');dur=+c.dataset.s;};
 $('#msend').onclick=async()=>{const t=$('#msg').value.replace(/\s+/g,' ').trim();if(!t)return;buzz();
-  try{await api('/api/msg',{t,s:dur});toast('Sent to the bot');$('#msg').value='';$('#mcount').textContent='0/'+(info?info.max:80);}catch(e){if(e.message!=='pin')toast('Not sent');}};
+  try{await api('/api/msg',{t,s:dur});toast('Sent to the bot');rememberSent(t);$('#msg').value='';$('#mcount').textContent='0/'+(info?info.max:80);}catch(e){if(e.message!=='pin')toast('Not sent');}};
 
 // ---- games ----
 $('#gctl').onchange=async e=>{buzz();try{await api('/api/game',{c:e.target.checked?1:0});poll();}catch(_){e.target.checked=!e.target.checked;}};
@@ -264,6 +381,7 @@ function buildInfo(){
   $('#moods').innerHTML=info.moods.map(m=>`<span class="chip" data-m="${m}" data-c="mood ${m}">${m}</span>`).join('');
   $('#exprs').innerHTML=info.exprs.map(x=>`<span class="chip" data-c="expr ${x} 4">${x}</span>`).join('');
   buildSettings();
+  drawDay();
 }
 
 // ---- settings: changes wait for Save; changed rows are marked ----
@@ -289,14 +407,15 @@ function buildSettings(){
   });
   pend={};markPend();
 }
-function markPend(){const n=Object.keys(pend).length;$('#sbtn').classList.toggle('off',!n);$('#ssave').textContent=n?`Save (${n})`:'Save';}
+function markPend(){if(typeof drawDay==='function')setTimeout(drawDay);const n=Object.keys(pend).length;$('#sbtn').classList.toggle('off',!n);$('#ssave').textContent=n?`Save (${n})`:'Save';}
 $('#stog').onclick=()=>$('#sbody').classList.toggle('hide');
 $('#scancel').onclick=()=>{buildSettings();toast('Changes cancelled');};
 $('#ssave').onclick=async()=>{const ks=Object.keys(pend);if(!ks.length)return;
   try{for(const k of ks)await api('/api/cmd',{c:`set ${k} ${pend[k]}`});
     toast(`Saved ${ks.length} change${ks.length>1?'s':''}`);info=await api('/api/info');buildSettings();}
   catch(e){toast('Not saved');}};
-$('#sreset').onclick=()=>$('#modal').classList.remove('hide');
+let modalYes=null;
+$('#sreset').onclick=()=>{$('#mtitle').textContent='Reset settings?';$('#mtext').textContent='Every setting goes back to its original value.';$('#myes').textContent='Reset';modalYes=null;$('#modal').classList.remove('hide');};
 // ---- rename ----
 $('#ren').onclick=()=>{$('#rnv').value=info?info.name:'';$('#rnc').textContent=$('#rnv').value.length+'/24';$('#rename').classList.remove('hide');$('#rnv').focus();};
 $('#rnv').oninput=e=>{e.target.value=e.target.value.replace(/[^\x20-\x7e]/g,'');$('#rnc').textContent=e.target.value.length+'/24';};
@@ -306,8 +425,138 @@ $('#rnyes').onclick=async()=>{const n=$('#rnv').value.trim();if(!n)return;
   catch(e){toast('Not saved');}};
 $('#mno').onclick=()=>$('#modal').classList.add('hide');
 $('#myes').onclick=async()=>{$('#modal').classList.add('hide');
+  if(modalYes){const f=modalYes;modalYes=null;f();return;}
   try{await api('/api/cmd',{c:'config reset'});info=await api('/api/info');buildSettings();toast('Settings back to defaults');}
   catch(e){toast('Not reset');}};
+
+
+// ---- small storage helpers (this phone only) ----
+const LS={get(k,d){try{const v=localStorage.getItem(k);return v===null?d:JSON.parse(v);}catch(e){return d;}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){toast('Phone storage is full');}}};
+function copyText(t){
+  if(navigator.clipboard&&window.isSecureContext)return navigator.clipboard.writeText(t).then(()=>toast('Copied'));
+  const a=document.createElement('textarea');a.value=t;document.body.appendChild(a);a.select();
+  let ok=false;try{ok=document.execCommand('copy');}catch(e){}a.remove();toast(ok?'Copied':'Copy did not work: use Download');}
+
+// ---- live screen: the bot's real screen, 5 times a second ----
+const scr=$('#scr');let live=LS.get('live',true),lastBuf=null,scrBusy=false,scrOk=true;
+function drawBuf(cv,b){const c=cv.getContext('2d'),im=c.createImageData(128,64),d=im.data;
+  for(let p=0;p<8;p++)for(let x=0;x<128;x++){const v=b[p*128+x];
+    for(let bit=0;bit<8;bit++){const i=((p*8+bit)*128+x)*4,on=(v>>bit)&1;d[i]=on?233:0;d[i+1]=on?242:0;d[i+2]=on?255:0;d[i+3]=255;}}
+  c.putImageData(im,0,0);}
+function liveUi(){$('#livebtn').classList.toggle('on',live&&scrOk);$('#scrw').classList.toggle('hide',!(live&&scrOk));$('#face').classList.toggle('hide',live&&scrOk);}
+async function pullScreen(){
+  if(!live||!scrOk||scrBusy||document.hidden||!info)return;scrBusy=true;
+  try{const r=await fetch('/api/screen?k='+encodeURIComponent(K),{cache:'no-store'});
+    if(r.status===404){scrOk=false;liveUi();}
+    else if(r.ok){const b=new Uint8Array(await r.arrayBuffer());
+      if(b.length===1024){lastBuf=b;drawBuf(scr,b);const dark=r.headers.get('X-Dark')==='1';scr.classList.toggle('dark',dark);$('#scrtag').textContent=dark?'screen off':'live';}}
+  }catch(e){}
+  scrBusy=false;}
+setInterval(pullScreen,200);
+$('#livebtn').onclick=()=>{live=!live;LS.set('live',live);liveUi();buzz();};
+liveUi();
+
+// ---- note this: what's on the bot right now + your words, kept on this phone ----
+const b64=b=>btoa(String.fromCharCode.apply(null,b)),unb64=t=>Uint8Array.from(atob(t),c=>c.charCodeAt(0));
+let draft=null;
+function nowMeta(){const s=st||{};return{expr:s.expr||'',act:s.act||'none',kind:s.actk||'',mood:s.mood||'',mode:s.mode||'',ver:s.ver||''};}
+function metaText(n){return [n.mode!=='face'?n.mode:n.expr,n.act!=='none'?'act '+n.act+(n.kind?' ('+n.kind+')':''):'','mood '+n.mood,'v'+n.ver].filter(Boolean).join(' \u00b7 ');}
+$('#notebtn').onclick=()=>{buzz();draft={t:Date.now(),...nowMeta(),img:lastBuf?b64(lastBuf):'',text:''};
+  const c=$('#nshot');if(lastBuf)drawBuf(c,lastBuf);else c.getContext('2d').clearRect(0,0,128,64);
+  $('#nmeta').textContent=new Date(draft.t).toLocaleTimeString()+' \u00b7 '+metaText(draft);
+  $('#ntext').value='';$('#notesheet').classList.remove('hide');};
+$('#nno').onclick=()=>$('#notesheet').classList.add('hide');
+$('#nyes').onclick=()=>{draft.text=$('#ntext').value.trim();const n=LS.get('notes',[]);n.unshift(draft);LS.set('notes',n.slice(0,150));
+  $('#notesheet').classList.add('hide');showNotes();toast('Note saved on this phone');};
+function noteLine(n){const d=new Date(n.t);return d.toLocaleDateString()+' '+d.toLocaleTimeString()+' | '+metaText(n)+(n.text?' | '+n.text:'');}
+function showNotes(){const n=LS.get('notes',[]);$('#ncount').textContent=n.length;
+  $('#nlist').innerHTML=n.length?n.map((x,i)=>`<div class="nt"><canvas width="128" height="64" data-i="${i}"></canvas><div><div class="tx"></div><div class="mt"></div></div><button class="x" data-del="${i}">&#10005;</button></div>`).join(''):'<div class="sub">No notes yet. Tap "Note this" when something on the bot looks off.</div>';
+  $$('#nlist .nt').forEach((el,i)=>{const x=n[i];el.querySelector('.tx').textContent=x.text||'(no words)';
+    el.querySelector('.mt').textContent=new Date(x.t).toLocaleString()+' \u00b7 '+metaText(x);if(x.img)drawBuf(el.querySelector('canvas'),unb64(x.img));});}
+$('#ntog').onclick=()=>$('#nbody').classList.toggle('hide');
+$('#nlist').onclick=e=>{const b=e.target.closest('[data-del]');if(!b)return;const n=LS.get('notes',[]);n.splice(+b.dataset.del,1);LS.set('notes',n);showNotes();};
+$('#ncopy').onclick=()=>{const n=LS.get('notes',[]);if(!n.length)return toast('No notes');copyText(n.slice().reverse().map(noteLine).join('\n'));};
+$('#ndl').onclick=()=>{const n=LS.get('notes',[]);if(!n.length)return toast('No notes');
+  const c=document.createElement('canvas');c.width=128;c.height=64;
+  const esc=t=>t.replace(/[&<>]/g,m=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[m]));
+  const rows=n.slice().reverse().map(x=>{let img='';if(x.img){drawBuf(c,unb64(x.img));img=`<img src="${c.toDataURL()}">`;}
+    return `<tr><td>${img}</td><td><b>${esc(x.text||'(no words)')}</b><br><small>${esc(new Date(x.t).toLocaleString()+' \u00b7 '+metaText(x))}</small></td></tr>`;}).join('');
+  const html=`<!doctype html><meta charset="utf-8"><title>${esc(info?info.name:'deskbot')} notes</title><style>body{font:14px system-ui;background:#111;color:#eee;padding:16px}td{padding:8px;vertical-align:top;border-bottom:1px solid #333}img{width:256px;height:128px;image-rendering:pixelated;border-radius:6px}</style><h2>${esc(info?info.name:'deskbot')} notes (${n.length})</h2><table>${rows}</table>`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([html],{type:'text/html'}));a.download='deskbot-notes.html';document.body.appendChild(a);a.click();a.remove();};
+$('#nclr').onclick=()=>{$('#mtitle').textContent='Clear all notes?';$('#mtext').textContent='They are only on this phone, so they are gone for good.';$('#myes').textContent='Clear';
+  $('#modal').classList.remove('hide');modalYes=()=>{LS.set('notes',[]);showNotes();toast('Notes cleared');};};
+showNotes();
+
+// ---- sky: tap = from the weather, hold = choose ----
+let skyT=null,skyHeld=false;const sb=$('#skybtn');
+sb.addEventListener('pointerdown',()=>{skyHeld=false;skyT=setTimeout(()=>{skyHeld=true;buzz();$('#skysheet').classList.remove('hide');},500);});
+sb.addEventListener('pointerup',()=>{clearTimeout(skyT);if(!skyHeld)cmd('act sky');});
+sb.addEventListener('pointerleave',()=>clearTimeout(skyT));
+sb.addEventListener('contextmenu',e=>e.preventDefault());
+$('#skyk').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;$('#skysheet').classList.add('hide');cmd(c.dataset.k?'act sky '+c.dataset.k:'act sky');};
+$('#skyno').onclick=()=>$('#skysheet').classList.add('hide');
+$$('.sheet').forEach(x=>x.addEventListener('click',e=>{if(e.target===x)x.classList.add('hide');}));
+
+// ---- you ----
+const YOUH={none:'Normal behaviour.',busy:'Fewer acts and idle moments; it won\'t look for you.',tired:'Calmer and fewer acts; it won\'t look for you.',happy:'More acts and more joyful moments.',low:'Gentler moments, no giggles or mischief; it won\'t look for you.'};
+$('#you').onclick=e=>{const c=e.target.closest('.chip');if(c)cmd('you '+c.dataset.u);};
+
+// ---- quick and recent messages (this phone only) ----
+function showMsgs(){const p=LS.get('presets',[]),r=LS.get('recent',[]);
+  const chip=(t,del)=>`<span class="chip" data-fill="${encodeURIComponent(t)}">${t.replace(/[&<]/g,m=>m==='&'?'&amp;':'&lt;')}${del?`<b data-pdel="${encodeURIComponent(t)}">&#10005;</b>`:''}</span>`;
+  $('#presets').innerHTML=p.map(t=>chip(t,true)).join('');$('#plbl').classList.toggle('hide',!p.length);
+  $('#recent').innerHTML=r.map(t=>chip(t,false)).join('');$('#rlbl').classList.toggle('hide',!r.length);}
+function fill(t){const m=$('#msg');m.value=t;m.dispatchEvent(new Event('input'));m.focus();}
+document.addEventListener('click',e=>{const d=e.target.closest('[data-pdel]');
+  if(d){e.stopPropagation();LS.set('presets',LS.get('presets',[]).filter(x=>x!==decodeURIComponent(d.dataset.pdel)));showMsgs();return;}
+  const f=e.target.closest('[data-fill]');if(f)fill(decodeURIComponent(f.dataset.fill));},true);
+$('#mstar').onclick=()=>{const t=$('#msg').value.replace(/\s+/g,' ').trim();if(!t)return toast('Type a message first');
+  const p=LS.get('presets',[]).filter(x=>x!==t);p.unshift(t);LS.set('presets',p.slice(0,8));showMsgs();toast('Kept as a quick message');};
+function rememberSent(t){const r=LS.get('recent',[]).filter(x=>x!==t);r.unshift(t);LS.set('recent',r.slice(0,5));showMsgs();}
+showMsgs();
+
+// ---- day timeline: drag the dots; changes wait for Save like Settings ----
+const WIN=[{id:'night',n:'Night',a:'night_on',b:'night_off',c:'#7d8cff'},{id:'quiet',n:'Quiet',a:'quiet_on',b:'quiet_off',c:'#9aa3b5'},
+  {id:'nap',n:'Nap',a:'nap_on',b:'nap_off',c:'#7be0a6'},{id:'busy',n:'Busy',a:'busy_on',b:'busy_off',c:'#ffb27a'},{id:'bed',n:'Bedtime',a:'bed_time',c:'#c3a6ff'}];
+let dsel=null,drag=null;
+const sv=k=>{if(k in pend)return pend[k];const x=info&&info.settings.find(s=>s.k===k);return x?x.v:null;};
+const hours=(w,k)=>k==='bed_time'?(sv(k)/100|0)+(sv(k)%100)/60:sv(k);
+const hh=h=>String(Math.floor(h)%24).padStart(2,'0')+':'+String(Math.round((h%1)*60)).padStart(2,'0');
+function setSet(k,v){const i=$(`#sets input[data-k="${k}"]`);if(!i)return;
+  if(i.type==='time')i.value=hm2t(v);else if(i.type==='checkbox')i.checked=!!v;else i.value=v;i.dispatchEvent(new Event('input'));}
+function drawDay(){
+  if(!info)return;const have=WIN.filter(w=>sv(w.a)!==null);
+  $('#dwin').innerHTML=have.map(w=>`<span class="chip${dsel===w.id?' sel':''}" data-w="${w.id}"><i style="display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;background:${w.c}"></i>${w.n}</span>`).join('');
+  const lanes=have.filter(w=>w.b);let h='';
+  lanes.forEach((w,i)=>{const a=hours(w,w.a),b=hours(w,w.b),top=i*12;
+    const segs=a===b?[]:a<b?[[a,b]]:[[a,24],[0,b]];
+    h+=`<div class="lane${dsel===w.id?' sel':''}" style="top:${top}px">`+segs.map(([x,y])=>`<div class="seg" style="left:${x/24*100}%;width:${(y-x)/24*100}%;background:${w.c}"></div>`).join('')+'</div>';
+    if(dsel===w.id)h+=`<div class="hd" data-h="${w.a}" style="left:${a/24*100}%;top:${top+4}px"></div><div class="hd" data-h="${w.b}" style="left:${b/24*100}%;top:${top+4}px"></div>`;});
+  const bw=WIN.find(w=>w.id==='bed');
+  if(sv('bed_time')!==null){const x=hours(bw,'bed_time')/24*100;h+=`<div class="mark" style="left:${x}%;background:${bw.c}"></div>`;
+    if(dsel==='bed')h+=`<div class="hd" data-h="bed_time" style="left:${x}%;top:${lanes.length*6}px"></div>`;}
+  const d=new Date(),nx=(d.getHours()+d.getMinutes()/60)/24*100;h+=`<div class="mark" style="left:${nx}%;background:var(--bad);opacity:.8"></div>`;
+  h+='<div class="ticks">'+[0,6,12,18,24].map(t=>`<span style="left:${t/24*100}%">${t}</span>`).join('')+'</div>';
+  $('#tl').innerHTML=h;
+  const w=WIN.find(x=>x.id===dsel);
+  $('#drd').innerHTML=!w?'Pick one above, then drag its dots. <span style="color:var(--bad)">|</span> = now':
+    w.b?`${w.n}: <b>${hh(hours(w,w.a))}</b> to <b>${hh(hours(w,w.b))}</b>`:`${w.n}: <b>${hh(hours(w,w.a))}</b> (in bed until night ends)`;
+  const n=Object.keys(pend).length;$('#dbtn').classList.toggle('off',!n);$('#dsave').textContent=n?`Save (${n})`:'Save';}
+$('#dwin').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;dsel=dsel===c.dataset.w?null:c.dataset.w;buzz();drawDay();};
+const tl=$('#tl');
+tl.addEventListener('pointerdown',e=>{const hd=e.target.closest('.hd');if(!hd)return;drag=hd.dataset.h;tl.setPointerCapture(e.pointerId);e.preventDefault();});
+tl.addEventListener('pointermove',e=>{if(!drag)return;const r=tl.getBoundingClientRect();let h=Math.min(24,Math.max(0,(e.clientX-r.left)/r.width*24));
+  let v;if(drag==='bed_time'){const q=Math.round(h*4)/4%24;v=Math.floor(q)*100+Math.round((q%1)*60);}else v=Math.round(h)%24;
+  if(v!==sv(drag)){setSet(drag,v);buzz();drawDay();}});
+tl.addEventListener('pointerup',()=>{drag=null;});
+$('#dsave').onclick=()=>$('#ssave').click();$('#dcancel').onclick=()=>$('#scancel').click();
+
+// ---- look (this phone only) ----
+function lookUi(){const l=document.documentElement.dataset.look||'cards';$$('#looks .chip').forEach(c=>c.classList.toggle('sel',c.dataset.l===l));
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#0c0d11';}
+$('#looks').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;document.documentElement.dataset.look=c.dataset.l;try{localStorage.setItem('look',c.dataset.l);}catch(_){}lookUi();buzz();};
+lookUi();
+$('#mdns').textContent=location.hostname.endsWith('.local')?location.host:'deskbot.local';
 
 // ---- live state ----
 function fmt(s){s=Math.max(0,s|0);return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
@@ -317,7 +566,12 @@ function show(){
   $('#clock').textContent=s.time;
   $('#mood').textContent=s.asleep?'asleep':s.mood;
   $('#expr').textContent=s.act!=='none'?'playing: '+s.act:(s.mode!=='face'?s.mode:s.expr);
-  $('#face').className='face '+(s.asleep?'asleep':s.mood);
+  const on=s.act&&s.act!=='none';$('#now').classList.toggle('hide',!on);
+  if(on){const W={music:'Music',sky:'Sky',nap:'Nap',bed:'Bedtime'};$('#nowt').textContent=(W[s.act]||s.act)+(s.actk?' · '+s.actk:'');
+    const p=s.actp===undefined?-1:s.actp;$('#now').classList.toggle('endless',p<0);if(p>=0)$('#nowb').style.width=p+'%';}
+  if(s.you!==undefined){$$('#you .chip').forEach(c=>c.classList.toggle('sel',c.dataset.u===s.you));
+    $('#youh').textContent=(YOUH[s.you]||'')+(s.you!=='none'?` · ${s.youm} min left`:' Pick one: it lasts 4 h.');}
+  $('#face').className='face '+(s.asleep?'asleep':s.mood)+(live&&scrOk?' hide':'');
   const m=s.music||{};$('#song').classList.toggle('hide',!(m.on||m.err));$('#song').textContent=m.err?'Spotify: '+m.err:(m.on?'\u266a '+(m.t||'')+(m.a?' \u2014 '+m.a:'')+' \u00b7 on Spotify':'');
   $('#temp').textContent=s.weather.ok?s.weather.t+'\u00b0':'-';$('#wx').textContent=s.weather.ok?s.weather.k:'no weather';
   for(const[k,id]of[['energy','e'],['social','s'],['fun','f']]){$('#b'+id).style.width=s[k]+'%';$('#v'+id).textContent=s[k];}

@@ -21,7 +21,7 @@
 #define SPOTIFY_REFRESH_TOKEN ""
 #endif
 
-#define FW_VERSION "1.5.0"
+#define FW_VERSION "1.6.0"
 #define BOT_NAME   "deskbot_satya!"           // default name; change it any time from the phone or with: name <text>
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
@@ -429,6 +429,18 @@ void skyDraw(uint32_t now);
 bool skyTick(uint32_t now);
 uint32_t skyLastEnd();
 const char* skyName();
+int skyProgress();                                 // 0-100
+int actProgress();                                 // 0-100, or -1 when it has no end (bed, your Spotify)
+// you.cpp - your mood, set from the phone
+enum UserMood : uint8_t { UM_NONE, UM_BUSY, UM_TIRED, UM_HAPPY, UM_LOW };
+uint8_t userMood();
+const char* userMoodName();
+long userMoodMinutesLeft();
+bool setUserMood(const char* m);
+float userActFactor();
+uint8_t userIdleWeight(ExprId e, uint8_t w);
+float userIdleGap();
+bool userNoSeek();
 void actStop();
 void actInterrupt(uint32_t now);
 bool actFace(uint32_t now, ExprId& want, uint16_t& fx);

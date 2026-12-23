@@ -180,6 +180,7 @@ static void drawMist(uint32_t t, int clearX) {
 bool skyRunning() { return running; }
 const char* skyName() { return SKY_NAMES[kind]; }
 uint32_t skyLastEnd() { return lastEnd; }
+int skyProgress() { return running ? (int)min(100UL, (unsigned long)(millis() - t0) * 100UL / len()) : 0; }
 
 static void startKind(SkyKind k, uint32_t now) {
   actStop();
@@ -419,6 +420,6 @@ bool skyTick(uint32_t now) {
   if (now < reactionUntil || now - lastInteraction < 20000) return false;
   if (pendingAt) { pendingAt = 0; startKind(kindFromWeather(), now); return true; }
   if (lastEnd && now - lastEnd < 30UL * 60000UL) return false;
-  if (random(10000) < (long)(cfg.sky_ph / 60.0f * 10000)) { startKind(kindFromWeather(), now); return true; }
+  if (random(10000) < (long)(cfg.sky_ph / 60.0f * userActFactor() * 10000)) { startKind(kindFromWeather(), now); return true; }
   return false;
 }
