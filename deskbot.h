@@ -21,7 +21,7 @@
 #define SPOTIFY_REFRESH_TOKEN ""
 #endif
 
-#define FW_VERSION "1.4.3"
+#define FW_VERSION "1.4.4"
 #define BOT_NAME   "deskbot_satya!"           // default name; change it any time from the phone or with: name <text>
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
@@ -286,7 +286,7 @@ void interactTick(uint32_t now);
 void statsLoad();
 void enterMode(Mode m);
 void startTimer(uint16_t minutes);
-bool activityEvent(uint8_t e);
+bool activityEvent(uint8_t e, uint8_t clicks = 1);
 void activityTick(uint32_t now);
 uint8_t activityBrightness();
 void renderMode(uint32_t now);

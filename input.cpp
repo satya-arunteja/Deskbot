@@ -48,7 +48,7 @@ void handleEvent(uint8_t e, uint8_t clicks) {
     wakeUp();
     return;
   }
-  if (activityEvent(e)) return;                // menu / focus / timer / games handle their own input
+  if (activityEvent(e, clicks)) return;                // menu / focus / timer / games handle their own input
   if (cfg.greet && scene == SC_FACE && mode == MODE_FACE && e != EV_HOLD) {
     if (g == GREET_MORNING) { hiText = "Morning!"; goScene(SC_HI); Serial.println("greet: good morning"); return; }
     if (g == GREET_WELCOME) { hiText = "Hey!"; goScene(SC_HI); Serial.println("greet: welcome back"); return; }

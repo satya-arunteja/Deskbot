@@ -1,5 +1,6 @@
 // activities.cpp - menu, focus timer, countdown timer, stats, and running the games.
-// Long-press on the face opens the menu:  tap = next   double-tap = choose   long-press = back
+// Long-press on the face opens the menu:  tap = next (quick taps move that many)   long-press = choose
+// "Back" item or 15 s without input closes it. One button, so choosing needs the deliberate gesture.
 #include "deskbot.h"
 #include <Preferences.h>
 
@@ -131,7 +132,7 @@ static void gameOver(bool snakeGame, int score) {
 }
 
 // ---------------- Input while in a mode ----------------
-bool activityEvent(uint8_t e) {
+bool activityEvent(uint8_t e, uint8_t clicks) {
   if (mode == MODE_FACE) return false;
   uint32_t now = millis();
   lastActInput = now;
@@ -139,9 +140,9 @@ bool activityEvent(uint8_t e) {
 
   switch (mode) {
     case MODE_MENU:
-      if (e == EV_TAP || e == EV_POKES) menuIdx = (menuIdx + 1) % MENU_COUNT;
-      else if (e == EV_LONG) exitToFace(E_COUNT, 0);
-      else if (e == EV_DTAP || e == EV_TTAP) {
+      if (e == EV_TAP || e == EV_DTAP || e == EV_TTAP || e == EV_POKES)       // every tap moves one item
+        menuIdx = (menuIdx + max((uint8_t)1, clicks)) % MENU_COUNT;
+      else if (e == EV_LONG) {                                                // long press = choose
         switch (menuIdx) {
           case 0: enterMode(MODE_FOCUS);  break;
           case 1: enterMode(MODE_TIMER);  break;
@@ -292,7 +293,7 @@ void renderMode(uint32_t now) {
         if (i == menuIdx) u8g2.drawDisc(x, 52, 2); else u8g2.drawCircle(x, 52, 1);
       }
       u8g2.setFont(u8g2_font_4x6_tf);
-      u8g2.drawStr(2, 63, "tap:next  2x:go  hold:back");
+      u8g2.drawStr(2, 63, "tap: next    long press: OK");
       break;
     }
     case MODE_FOCUS: {

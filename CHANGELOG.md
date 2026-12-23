@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.4.4 — Menu fix
+- Bug: in the menu, 2-3 quick taps opened the highlighted item, so tapping quickly toward "Phone" kept starting Focus/Timer/games
+- Now every tap moves one item (5 quick taps = 5 items) and a long press chooses. "Back" or 15 s without input closes the menu
+- Spotify can stay switched off: remove the SPOTIFY_* lines from secrets.h (or set `spotify` 0)
+
 ## v1.4.3 — Fix: restart loop with Spotify (task watchdog)
 - Cause (from the Serial log): the Spotify job kept core 0 busy for over 5 s while waiting for an encrypted reply, so the task watchdog restarted the chip right after Wi-Fi connected
 - Fix: plain HTTP/1.0 replies (no chunked reading, whose wait loop never pauses), at most 3 s per wait, Spotify and weather jobs at the lowest priority, a short pause after each block of the reply
