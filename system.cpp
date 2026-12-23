@@ -11,6 +11,16 @@
 extern "C" bool verifyRollbackLater() { return true; }
 
 static bool pendingVerify = false;
+
+// ---------------- Crash guard ----------------
+// These survive a crash or restart (not a power cut), so the next boot knows what went wrong.
+RTC_NOINIT_ATTR static uint32_t rtcMagic, rtcCrashes, rtcStage;
+static const uint32_t MAGIC = 0xDE5C0B07;
+static const char* const STAGE_NAMES[] = { "starting up", "Wi-Fi connecting", "phone page start",
+                                           "weather check", "Spotify sign-in", "Spotify check", "normal running" };
+bool safeMode = false;
+static bool stableMarked = false;
+void markStage(Stage s) { rtcStage = s; }
 static uint32_t loopMaxMs = 0, loopMaxShown = 0, nextHeapCheck = 0;
 
 // longest main-loop pass, to spot anything that blocks (shown in 'status')
@@ -41,11 +51,26 @@ void systemBoot() {
   }
   const esp_partition_t* bad = esp_ota_get_last_invalid_partition();
   if (bad) Serial.printf("ota: an earlier update in %s failed and was rolled back\n", bad->label);
-  Serial.printf("boot: deskbot %s, reset reason: %s\n", FW_VERSION, resetReasonText(esp_reset_reason()));
+  esp_reset_reason_t r = esp_reset_reason();
+  Serial.printf("boot: deskbot %s, reset reason: %s\n", FW_VERSION, resetReasonText(r));
+  bool crashed = r == ESP_RST_PANIC || r == ESP_RST_INT_WDT || r == ESP_RST_TASK_WDT || r == ESP_RST_WDT || r == ESP_RST_BROWNOUT;
+  if (rtcMagic != MAGIC) { rtcMagic = MAGIC; rtcCrashes = 0; rtcStage = ST_START; }
+  if (crashed) {
+    rtcCrashes++;
+    Serial.printf("boot: the last run stopped during: %s (%u time%s in a row)\n",
+                  rtcStage < COUNT_OF(STAGE_NAMES) ? STAGE_NAMES[rtcStage] : "?", rtcCrashes, rtcCrashes > 1 ? "s" : "");
+    if (r == ESP_RST_BROWNOUT) Serial.println("boot: power dip - try another USB cable/port or a 5 V 1-2 A adapter");
+  } else {
+    rtcCrashes = 0;
+  }
+  safeMode = rtcCrashes >= 3;
+  if (safeMode) Serial.println("boot: SAFE MODE - weather, Spotify and the phone page are off until the next normal restart");
+  rtcStage = ST_START;
 }
 
 // Called every frame. Confirms a new OTA firmware once it has proven itself.
 void systemTick(uint32_t now, uint32_t frames) {
+  if (!stableMarked && now > 90000) { stableMarked = true; rtcCrashes = 0; }   // 90 s without trouble: all good
   if (now >= nextHeapCheck) {                          // memory watch: warn early, once a minute
     nextHeapCheck = now + 60000;
     if (ESP.getFreeHeap() < 30000) Serial.printf("warning: low memory, %u B free\n", ESP.getFreeHeap());

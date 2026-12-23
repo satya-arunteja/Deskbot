@@ -21,7 +21,7 @@
 #define SPOTIFY_REFRESH_TOKEN ""
 #endif
 
-#define FW_VERSION "1.4.1"
+#define FW_VERSION "1.4.3"
 #define BOT_NAME   "deskbot_satya!"           // default name; change it any time from the phone or with: name <text>
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
@@ -393,6 +393,10 @@ void mouthOnExpr(ExprId e, uint32_t now);
 void mouthTick(uint32_t now);
 void mouthDraw(uint32_t now);
 
+// system.cpp - crash guard: remembers where a crash happened; 3 crashes in a row -> safe mode
+enum Stage : uint8_t { ST_START, ST_WIFI, ST_PHONE, ST_WEATHER, ST_SP_SIGNIN, ST_SP_CHECK, ST_RUN };
+void markStage(Stage s);
+extern bool safeMode;
 // spotify.cpp - your Spotify playing -> headset on
 bool spotifyConfigured();
 void startSpotify();
@@ -405,6 +409,9 @@ void spotifyStatus();
 const char* spotifyIssue();
 // weather.cpp - one HTTPS job at a time (weather, Spotify) to keep memory low
 void httpsInit();
+// Safe HTTPS settings (watchdog fix, v1.4.3): plain HTTP/1.0 replies (no chunked reading, whose wait loop
+// never pauses) and at most 3 s per wait - the task watchdog allows 5 s without a pause.
+#define HTTPS_SAFE(http) do { (http).useHTTP10(true); (http).setTimeout(3000); (http).setConnectTimeout(5000); } while (0)
 bool httpsTake(uint32_t ms);
 void httpsGive();
 

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.4.3 — Fix: restart loop with Spotify (task watchdog)
+- Cause (from the Serial log): the Spotify job kept core 0 busy for over 5 s while waiting for an encrypted reply, so the task watchdog restarted the chip right after Wi-Fi connected
+- Fix: plain HTTP/1.0 replies (no chunked reading, whose wait loop never pauses), at most 3 s per wait, Spotify and weather jobs at the lowest priority, a short pause after each block of the reply
+- Includes the v1.4.2 crash guard (crash memory + safe mode)
+
+## v1.4.2 — Crash guard
+- Remembers what it was doing when a crash or power dip happened and prints it on the next boot
+- After 3 crashes in a row it starts in SAFE MODE (weather, Spotify and the phone page off, "SAFE" in the corner) so it never loops; the next normal restart after 90 s of stable running clears it
+- Spotify background job gets more memory (16 KB stack)
+
 ## v1.4.1 — Spotify, checked against Spotify's own review checklist
 - Sign-in uses Authorization Code with PKCE: no client secret on the bot or in secrets.h (an older secret still works if present)
 - Asks only for `user-read-currently-playing`

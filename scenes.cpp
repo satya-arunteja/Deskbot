@@ -162,6 +162,7 @@ void render(uint32_t now) {
         if (actRunning()) actDraw(now); else drawWeatherFx(now);
         mouthDraw(now);
         if (attention == AT_NIGHT) drawMiniTime();
+        if (safeMode) { u8g2.setFont(u8g2_font_4x6_tf); u8g2.drawStr(1, 6, "SAFE"); }
         if (now < toastUntil) {
           drawWifiIcon(116, 12, toastOk ? 3 : 0, 0.6f);
           if (!toastOk) { u8g2.drawLine(120, 2, 124, 6); u8g2.drawLine(124, 2, 120, 6); }

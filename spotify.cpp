@@ -63,8 +63,9 @@ static String jsonStr(const String& s, const char* key) {
 }
 
 static bool refreshAccess() {
+  markStage(ST_SP_SIGNIN);
   WiFiClientSecure client; client.setInsecure();
-  HTTPClient http; http.setTimeout(8000);
+  HTTPClient http; HTTPS_SAFE(http);
   if (!http.begin(client, "https://accounts.spotify.com/api/token")) return false;
   http.addHeader("Content-Type", "application/x-www-form-urlencoded");
   String body = "grant_type=refresh_token&refresh_token=" + refreshTok;
@@ -104,7 +105,11 @@ class ParseSink : public Stream {
  public:
   SpJson json;
   size_t write(uint8_t c) override { json.feed((char)c); return 1; }
-  size_t write(const uint8_t* b, size_t n) override { for (size_t i = 0; i < n; i++) json.feed((char)b[i]); return n; }
+  size_t write(const uint8_t* b, size_t n) override {
+    for (size_t i = 0; i < n; i++) json.feed((char)b[i]);
+    vTaskDelay(1);                                   // a short pause after each block keeps the watchdog happy
+    return n;
+  }
   int available() override { return 0; }
   int read() override { return -1; }
   int peek() override { return -1; }
@@ -132,8 +137,9 @@ static void later() {                       // network or server trouble: wait l
 
 static void pollPlaying() {
   if (!accessTok[0] || millis() > tokUntil) { if (!refreshAccess()) { if (!stopped) later(); return; } }
+  markStage(ST_SP_CHECK);
   WiFiClientSecure client; client.setInsecure();
-  HTTPClient http; http.setTimeout(8000);
+  HTTPClient http; HTTPS_SAFE(http);
   if (!http.begin(client, "https://api.spotify.com/v1/me/player/currently-playing?additional_types=episode")) return;
   http.addHeader("Authorization", String("Bearer ") + accessTok);
   const char* hdrs[] = { "Retry-After" };
@@ -179,7 +185,7 @@ static void spotifyTask(void*) {
     uint32_t every = (uint32_t)cfg.sp_poll * 1000UL;
     if (cfg.spotify && !stopped && wifiUp && timeValid() && millis() >= retryAt && (pollNow || millis() - last >= every)) {
       pollNow = false;
-      if (httpsTake(15000)) { pollPlaying(); httpsGive(); }
+      if (httpsTake(15000)) { pollPlaying(); markStage(ST_RUN); httpsGive(); }
       last = millis();
     }
     vTaskDelay(pdMS_TO_TICKS(500));
@@ -190,7 +196,7 @@ void startSpotify() {
   if (!spotifyConfigured()) { Serial.println("spotify: off (no SPOTIFY_* in secrets.h)"); return; }
   loadRefresh();
   httpsInit();
-  xTaskCreatePinnedToCore(spotifyTask, "spotify", 12288, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(spotifyTask, "spotify", 16384, nullptr, tskIDLE_PRIORITY, nullptr, 0);   // HTTPS needs room; lowest priority
 }
 
 void spotifyRefresh() { stopped = false; retryAt = 0; backoff = 30000; pollNow = true; }   // also clears a stop

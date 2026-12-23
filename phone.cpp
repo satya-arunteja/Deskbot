@@ -62,11 +62,14 @@ static void routes() {
 }
 
 void phoneTick() {
+  if (safeMode) return;
   bool want = WiFi.status() == WL_CONNECTED && !portalActive;
   if (want && !webOn) {
     static bool routed = false;
     if (!routed) { routes(); routed = true; }
+    markStage(ST_PHONE);
     web.begin();
+    markStage(ST_RUN);
     webOn = true;
     Serial.printf("phone: page at http://%s/  (PIN %s)\n", WiFi.localIP().toString().c_str(),
                   cfg.phone_pin ? String(phonePin()).c_str() : "off");

@@ -46,6 +46,7 @@ static void setupOTA() {
 
 void handleNetwork() {
   if (wifiUp != wifiWasUp) {
+    if (wifiUp) markStage(ST_RUN);
     if (wifiUp) Serial.printf("wifi: connected to %s, IP %s\n", WiFi.SSID().c_str(),
                               WiFi.localIP().toString().c_str());
     else        Serial.println("wifi: lost connection, retrying");

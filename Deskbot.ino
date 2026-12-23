@@ -21,9 +21,9 @@ void setup() {
   u8g2.begin();
   u8g2.setContrast(0);
 
+  markStage(ST_WIFI);
   startNetwork();
-  startWeather();
-  startSpotify();
+  if (!safeMode) { startWeather(); startSpotify(); }     // safe mode after repeated crashes: no network jobs
 
   nextBlink = WAKE_MS + 800;
   goScene(SC_WAKE);

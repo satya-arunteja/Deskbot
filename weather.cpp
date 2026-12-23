@@ -62,7 +62,7 @@ static void fetchWeather() {
   WiFiClientSecure client;
   client.setInsecure();               // encrypted; certificate not checked (keeps it simple)
   HTTPClient http;
-  http.setTimeout(8000);
+  HTTPS_SAFE(http);
   if (!http.begin(client, url)) return;
   int code = http.GET();
   if (code == 200) {
@@ -98,7 +98,7 @@ static void weatherTask(void*) {
     if (cfg.weather && weatherConfigured() && wifiUp && timeValid() &&
         (fetchNow || last == 0 || millis() - last > every)) {
       fetchNow = false;
-      if (httpsTake(15000)) { fetchWeather(); httpsGive(); }
+      if (httpsTake(15000)) { markStage(ST_WEATHER); fetchWeather(); markStage(ST_RUN); httpsGive(); }
       last = millis();
     }
     vTaskDelay(pdMS_TO_TICKS(5000));
@@ -108,7 +108,7 @@ static void weatherTask(void*) {
 void startWeather() {
   httpsInit();
   if (!weatherConfigured()) { Serial.println("weather: off (no WEATHER_LAT/LON in secrets.h)"); return; }
-  xTaskCreatePinnedToCore(weatherTask, "weather", 10240, nullptr, 1, nullptr, 0);
+  xTaskCreatePinnedToCore(weatherTask, "weather", 10240, nullptr, tskIDLE_PRIORITY, nullptr, 0);   // lowest priority: never starves the watchdog
 }
 
 void weatherRefresh() { fetchNow = true; }
