@@ -37,8 +37,14 @@ void handleEvent(uint8_t e, uint8_t clicks) {
     bedTouch(now, g);
     return;
   }
+  if (catRunning() && (e == EV_TAP || e == EV_DTAP || e == EV_TTAP || e == EV_POKES)) {   // petting Chinnu
+    brainOnInteraction(now); lastInteraction = now;
+    catInterrupt(now);
+    return;
+  }
   actInterrupt(now);                          // a touch politely ends an act
   if (messageDismiss()) return;               // a tap closes a phone message
+  if (weatherCardDismiss()) { lastInteraction = now; return; }   // ...and the weather screen
   Greeting g = brainOnInteraction(now);       // memory + greetings, before lastInteraction moves
   lastInteraction = now;
   forceNight = false;
@@ -50,8 +56,8 @@ void handleEvent(uint8_t e, uint8_t clicks) {
   }
   if (activityEvent(e, clicks)) return;                // menu / focus / timer / games handle their own input
   if (cfg.greet && scene == SC_FACE && mode == MODE_FACE && e != EV_HOLD) {
-    if (g == GREET_MORNING) { hiText = "Morning!"; goScene(SC_HI); Serial.println("greet: good morning"); return; }
-    if (g == GREET_WELCOME) { hiText = "Hey!"; goScene(SC_HI); Serial.println("greet: welcome back"); return; }
+    if (g == GREET_MORNING) { hiText = "Morning!"; goScene(SC_HI); weatherCardMorning(now); Serial.println("greet: good morning"); return; }
+    if (g == GREET_WELCOME) { hiText = routineOnTime(now) ? "On time!" : "Hey!"; goScene(SC_HI); weatherCardMorning(now); Serial.println("greet: welcome back"); return; }
     if (g == GREET_SLEEPY && e == EV_TAP) { playReaction(E_YAWN, 2200); Serial.println("greet: quiet hours, sleepy"); return; }
   }
   if (scene != SC_FACE) { goScene(SC_FACE); Serial.println("event: intro skipped"); return; }
@@ -111,7 +117,9 @@ static void printHelp() {
   Serial.println("  status | config | get <key> | set <key> <value> | config reset | reboot");
   Serial.println("  expr list | expr <number|name> [seconds] | expr all (slideshow) | expr off");
   Serial.println("  you [busy|tired|happy|low|none]   your mood (4 h)");
-  Serial.println("  act | act music | act sky [clear|cloudy|rain|storm|fog|hot|night] | act nap | act bed | act wake | act stop | peek");
+  Serial.println("  routine | routine reset          what it learned about your day / forget it");
+  Serial.println("  cat [sit|nap|play|jump|snub] | cat name <name>   Chinnu visits");
+  Serial.println("  act | act music | act sky [clear|cloudy|rain|storm|fog|hot|night] | act work [front|side] | act coffee | act nap | act bed | act wake | act stop | peek");
   Serial.println("  spotify | spotify now");
   Serial.println("  phone (QR code) | pin | phone newpin | msg <text> | msg off | name [text] | name reset");
   Serial.println("  brain | brain save | brain reset | unlock all");
@@ -175,6 +183,7 @@ void runCommand(char* cmd) {
   else if (!strcmp(cmd, "wifi setup"))   { portalRequested = true; }
   else if (!strcmp(cmd, "wifi forget"))  forgetWifi();
   else if (!strcmp(cmd, "act sky"))      skyStart("", millis());
+  else if (!strncmp(cmd, "act work", 8) || !strcmp(cmd, "act coffee")) { if (mode != MODE_FACE) mode = MODE_FACE; moodActStart(cmd + 4, millis()); }
   else if (!strncmp(cmd, "act sky ", 8))  skyStart(cmd + 8, millis());
   else if (!strcmp(cmd, "act music"))    { if (scene != SC_FACE) goScene(SC_FACE); actStartMusic(millis()); }
   else if (!strcmp(cmd, "act stop"))     { if (bedRunning()) bedWakeNow(); else { actStop(); Serial.println("act: stopped"); } }
@@ -194,10 +203,17 @@ void runCommand(char* cmd) {
   else if (!strcmp(cmd, "name"))         Serial.printf("name: %s\n", botName());
   else if (!strcmp(cmd, "name reset"))   setBotName(BOT_NAME);
   else if (!strncmp(cmd, "you ", 4))     setUserMood(cmd + 4);
+  else if (!strcmp(cmd, "routine"))      routinePrint();
+  else if (!strcmp(cmd, "cat"))          catStart("", millis());
+  else if (!strncmp(cmd, "cat name ", 9)) setCatName(cmd + 9);
+  else if (!strncmp(cmd, "cat ", 4))     catStart(cmd + 4, millis());
+  else if (!strcmp(cmd, "routine reset")) routineReset();
   else if (!strcmp(cmd, "you"))          Serial.printf("you: %s (%ld min left)\n", userMoodName(), userMoodMinutesLeft());
   else if (!strncmp(cmd, "name ", 5))    { if (!setBotName(cmd + 5)) Serial.println("name: needs at least one letter"); }
   else if (!strcmp(cmd, "pin"))          Serial.printf("phone: %s, PIN %u%s\n", phoneUrl(), phonePin(), cfg.phone_pin ? "" : " (not required)");
   else if (!strcmp(cmd, "weather now"))  { weatherRefresh(); Serial.println("weather: refreshing..."); }
+  else if (!strcmp(cmd, "weather show")) weatherCardShow(12000, WXR_ASKED);
+  else if (!strcmp(cmd, "weather rain")) weatherCardShow(10000, WXR_RAIN);
   else if (!strcmp(cmd, "weather")) {
     if (!weatherConfigured()) Serial.println("weather: off - add WEATHER_LAT / WEATHER_LON to secrets.h");
     else if (!weather.valid) Serial.println("weather: no data yet");

@@ -222,6 +222,7 @@ EyeShape faceTarget(uint32_t now) {
     return EXPRS[want].shape;
   }
   else if (attention == AT_NIGHT)       want = E_SLEEPY;
+  else if (routineDozing())             want = E_DOZING;     // you're usually away now: it dozes
   else if (now < seekUntil)             want = seekExpr;
   else if (attention != AT_ACTIVE)      want = E_CALM;
   else if (now < reactionUntil)         want = reactionExpr;

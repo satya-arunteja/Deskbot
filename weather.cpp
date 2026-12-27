@@ -44,6 +44,22 @@ static bool jsonNumber(const String& s, int from, const char* key, float& out) {
   return true;
 }
 
+// read  "key":[n,n,n,...]  after 'from' into out[], up to max values; returns how many
+static int jsonArray(const String& s, int from, const char* key, float* out, int max) {
+  String k = String("\"") + key + "\":[";
+  int i = s.indexOf(k, from);
+  if (i < 0) return 0;
+  i += k.length();
+  int n = 0;
+  while (n < max && i < (int)s.length() && s[i] != ']') {
+    out[n++] = s.substring(i).toFloat();            // "null" reads as 0
+    int c = s.indexOf(',', i), e = s.indexOf(']', i);
+    if (c < 0 || (e >= 0 && e < c)) break;
+    i = c + 1;
+  }
+  return n;
+}
+
 // find  "key":["....THH:MM"  after 'from'; returns minutes after midnight
 static int jsonTimeOfDay(const String& s, int from, const char* key) {
   String k = String("\"") + key + "\":[\"";
@@ -54,10 +70,57 @@ static int jsonTimeOfDay(const String& s, int from, const char* key) {
   return s.substring(t + 1, t + 3).toInt() * 60 + s.substring(t + 4, t + 6).toInt();
 }
 
+// ---- PARSE-BEGIN (tested on PC with a sample response) ----
+// read the Open-Meteo answer into `weather`; false if the main part is missing
+bool parseWeather(const String& body) {
+  int cur = body.indexOf("\"current\":{");
+  int day = body.indexOf("\"daily\":{");
+  float temp, wcode, isDay;
+  if (cur >= 0 && jsonNumber(body, cur, "temperature_2m", temp) &&
+      jsonNumber(body, cur, "weather_code", wcode) && jsonNumber(body, cur, "is_day", isDay)) {
+    weather.tempC = temp;
+    weather.cat = categoryFromCode((int)wcode);
+    weather.isDay = isDay > 0.5f;
+    float v;
+    if (jsonNumber(body, cur, "apparent_temperature", v)) weather.feelsC = v;
+    if (jsonNumber(body, cur, "relative_humidity_2m", v)) weather.humidity = (uint8_t)v;
+    if (day >= 0) {
+      weather.sunriseMin = jsonTimeOfDay(body, day, "sunrise");
+      weather.sunsetMin  = jsonTimeOfDay(body, day, "sunset");
+      float a[1];
+      if (jsonArray(body, day, "temperature_2m_max", a, 1)) weather.hiC = a[0];
+      if (jsonArray(body, day, "temperature_2m_min", a, 1)) weather.loC = a[0];
+      if (jsonArray(body, day, "precipitation_probability_max", a, 1)) weather.rainMax = (uint8_t)a[0];
+    }
+    int hr = body.indexOf("\"hourly\":{");
+    if (hr >= 0) {
+      float t[WX_HOURS], p[WX_HOURS], c[WX_HOURS];
+      int n = jsonArray(body, hr, "temperature_2m", t, WX_HOURS);
+      int np = jsonArray(body, hr, "precipitation_probability", p, WX_HOURS);
+      int nc = jsonArray(body, hr, "weather_code", c, WX_HOURS);
+      n = min(n, min(np, nc));
+      int first = jsonTimeOfDay(body, hr, "time");
+      for (int i = 0; i < n; i++) {
+        weather.hT[i] = (int8_t)lroundf(t[i]); weather.hP[i] = (uint8_t)p[i]; weather.hC[i] = categoryFromCode((int)c[i]);
+      }
+      weather.hours = n; weather.firstHour = first >= 0 ? first / 60 : 0;
+    }
+    weather.fetchedAt = millis();
+    weather.valid = true;
+    Serial.printf("weather: %.0f C (feels %.0f), %s, high %.0f low %.0f, rain up to %u%%, %u hours ahead\n",
+                  weather.tempC, weather.feelsC, weatherName(weather.cat), weather.hiC, weather.loC,
+                  weather.rainMax, weather.hours);
+  }
+  return weather.valid;
+}
+// ---- PARSE-END ----
+
 static void fetchWeather() {
   String url = String("https://api.open-meteo.com/v1/forecast?latitude=") + WEATHER_LAT +
                "&longitude=" + WEATHER_LON +
-               "&current=temperature_2m,weather_code,is_day&daily=sunrise,sunset"
+               "&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,is_day"
+               "&hourly=temperature_2m,precipitation_probability,weather_code&forecast_hours=" + String(WX_HOURS) +
+               "&daily=sunrise,sunset,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
                "&timezone=Asia%2FKolkata&forecast_days=1";
   WiFiClientSecure client;
   client.setInsecure();               // encrypted; certificate not checked (keeps it simple)
@@ -66,25 +129,7 @@ static void fetchWeather() {
   if (!http.begin(client, url)) return;
   int code = http.GET();
   if (code == 200) {
-    String body = http.getString();
-    int cur = body.indexOf("\"current\":{");
-    int day = body.indexOf("\"daily\":{");
-    float temp, wcode, isDay;
-    if (cur >= 0 && jsonNumber(body, cur, "temperature_2m", temp) &&
-        jsonNumber(body, cur, "weather_code", wcode) && jsonNumber(body, cur, "is_day", isDay)) {
-      weather.tempC = temp;
-      weather.cat = categoryFromCode((int)wcode);
-      weather.isDay = isDay > 0.5f;
-      if (day >= 0) {
-        weather.sunriseMin = jsonTimeOfDay(body, day, "sunrise");
-        weather.sunsetMin  = jsonTimeOfDay(body, day, "sunset");
-      }
-      weather.fetchedAt = millis();
-      weather.valid = true;
-      Serial.printf("weather: %.0f C, %s, sunrise %02d:%02d, sunset %02d:%02d\n", weather.tempC,
-                    weatherName(weather.cat), weather.sunriseMin / 60, weather.sunriseMin % 60,
-                    weather.sunsetMin / 60, weather.sunsetMin % 60);
-    }
+    if (!parseWeather(http.getString())) Serial.println("weather: answer not understood");
   } else {
     Serial.printf("weather: request failed (%d)\n", code);
   }

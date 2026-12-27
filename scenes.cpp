@@ -151,7 +151,9 @@ void render(uint32_t now) {
     drawPortal();
   } else if (scene == SC_FACE && messageShowing(now)) {
     drawMessageScreen(now);
-  } else if (scene == SC_FACE && mode != MODE_FACE) {
+  } else if (scene == SC_FACE && weatherCardShowing(now)) {
+    drawWeatherCard(now);
+  } else if (scene == SC_FACE && mode != MODE_FACE && !(mode == MODE_FOCUS && moodActFocusView())) {
     renderMode(now);
   } else if (scene == SC_FACE) {
     if (clockK <= 0.4f) {

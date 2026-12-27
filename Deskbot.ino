@@ -14,6 +14,8 @@ void setup() {
   systemBoot();
   brainLoad();
   statsLoad();
+  routineBegin();
+  catBegin();
   pinMode(PIN_BTN, INPUT_PULLUP);
   randomSeed(esp_random());
 
@@ -43,6 +45,8 @@ void loop() {
   interactTick(now);
   activityTick(now);
   weatherTick(now);
+  routineTick(now);                 // learns your day (v1.7.0)
+  weatherCardTick(now);             // weather screen: morning + rain coming
   actTick(now);
   phoneTick();
 

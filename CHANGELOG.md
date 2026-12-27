@@ -1,5 +1,68 @@
 # Changelog
 
+## v1.8.1 - weather you can see; Chinnu follows your mood
+- FIX: routine learning (v1.7.0) was never started in the main loop, so v1.7.0 learned nothing on the
+  bot. Now running. The build script also warns if any *Tick / *Begin function is never called.
+- Weather screen on the bot: big icon and temperature, feels-like, today's high/low, rain chance,
+  humidity / sunrise-sunset (taking turns), and the next 12 hours every 2 hours (icon, temperature,
+  rain chance). Opens from the menu ("Weather", after Timer), from the phone, or `weather show`.
+  A tap closes it.
+- The bot tells you by itself (`wx_tell`): after your first greeting of the morning (05:00-12:00) the
+  weather screen slides in for 8 s; when rain is likely within the hour and it isn't raining yet, while
+  you're around, it shows "Rain soon" with the time and chance (at most once every 3 hours).
+- Weather fetch now also asks Open-Meteo (same free request) for feels-like, humidity, today's high/low
+  and rain chance, and 12 hours ahead. Parsing moved to parseWeather() and tested on PC.
+- Phone: Weather card with feels-like, humidity, high/low, rain today, sunrise/sunset, an hour-by-hour
+  strip, a "Rain likely around ..." note, and "Show on the bot".
+- Chinnu: its name shows only on the first visit of the day. Visits follow your mood: busy = quiet
+  visits (nap, sit, snub), half as often; tired = mostly naps; happy = play and jump, 1.3x as often;
+  low = sits close and naps, 1.5x as often.
+- Menu order: Focus, Timer, Weather, Snake, Bricks, Stats, Phone, Wi-Fi, Back.
+
+## v1.8.0 - Chinnu the cat visits
+- Chinnu, a small cat (~22 px, drawn from simple shapes: pointed ears, round head, oval body, walking
+  legs, a swaying tail), visits about `cat_pd` = 3 times a day (08:00-22:00, at least 90 min apart,
+  only when the bot is idle). It walks in along the bottom, the bot notices it ("chinnu" shows above
+  it), then one of: sit and groom / curl up and nap / play with the bot's hand and pounce /
+  jump up at the face (fright, then giggles) / walk halfway, look, and walk off (the bot pouts).
+  It leaves the other way and the bot waves.
+- A tap during a visit pets Chinnu: love eyes, purring hearts, and it stays a little longer.
+- Phone: "Chinnu" button under Quick; "Chinnu visiting" in the now-playing bar.
+- Commands: `cat`, `cat sit|nap|play|jump|snub`, `cat name <name>` (saved; default "chinnu").
+- Settings: `cat` (on/off), `cat_pd` (visits per day, 0-10).
+
+## v1.7.0 - learns your day
+- The bot learns your routine, offline and on the bot only, from when you touch it or use the phone
+  page (it can't see you yet). Separately for weekdays and weekends:
+  which hours you're usually around (fades over ~2 weeks), when you usually arrive (first touch after
+  3+ hours away, from 05:00), and when you're usually last around at night (after 20:00).
+- Bedtime follows you: usual last-around time + 15 min, rounded to 15 min, within 90 min of `bed_time`.
+  Needs 5 weekday nights / 3 weekend nights; until then your setting is used (`bed_auto`).
+- Near your usual arrival time it waits for you (looks around now and then); arriving within 20 min of
+  it gets "On time!" instead of "Hey!".
+- In hours you're usually away it dozes after 15 min alone: dim screen, dozing eyes (after 7 days;
+  `learn_doze`). Saves the OLED too.
+- Phone: "Your day" card with 24 hour bars, usual arrival, last-around and bedtime, and
+  "Forget what it learned". Serial: `routine`, `routine reset`.
+- New settings: `learn`, `bed_auto`, `learn_doze`, `wk_sat` (Saturday counts as weekend).
+- Saved in flash (NVS "routine") once an hour and when the day turns over at 04:00.
+- Breaks are not learned: without a sensor the bot can't tell when you step away from the desk.
+
+## v1.6.1 - mood scenes
+- You: busy -> the bot works on its own laptop next to you, in sessions of 3-6 min with 4-8 min of
+  normal face between. Two views, picked per session (`work_side` = 40% side):
+  front: peeks over the lid, eyes low and focused, both hands typing; side: turns to a laptop on its
+  right, one hand on the keys, light from the screen. Typing comes in bursts, pauses and "thinking"
+  stops; a small pill says what it's doing; every 1-2 min it glances up at you. Tap: it looks up and
+  waves; tap again within 3 s: it wraps up. At the end it hops and throws confetti.
+- Focus: each focus session is shown as the bot working (time left in the pill) or as the big timer
+  (`work_focus` = 50%). A finished session ends with the hop and confetti, then the break.
+- You: tired -> coffee: heavy eyes, nods off and jolts awake, brings a mug from the corner, blows on it,
+  sips with eyes closed, perks up, sits content with steam rising. First one soon after you pick
+  tired, then every 15-25 min. A tap: it finishes and puts the mug away.
+- Commands: `act work [front|side]`, `act coffee`. Phone: "Now: Working" / "Now: Coffee".
+- Mouth moments stay hidden during these scenes.
+
 ## v1.6.0 - phone page update
 - Live screen: the page shows the bot's real screen, 5 times a second (`/api/screen`, 1 KB per frame).
   Turn it off with "Live screen"; it pauses by itself when the page is in the background.

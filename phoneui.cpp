@@ -212,7 +212,7 @@ void stateJson(JBuf& j) {
   j.kv("expr", EXPRS[shownExpr].name);
   j.kv("mode", MODE_NAMES[mode]);
   j.kv("act", actName());
-  j.kv("actk", skyRunning() ? skyName() : "");
+  j.kv("actk", skyRunning() ? skyName() : moodActRunning() ? moodActKind() : catRunning() ? catVisitName() : "");
   j.kv("actp", (long)actProgress());
   j.kv("you", userMoodName());
   j.kv("youm", userMoodMinutesLeft());
@@ -230,6 +230,7 @@ void stateJson(JBuf& j) {
   j.kb("ok", weather.valid);
   j.kv("t", (long)lroundf(weather.tempC));
   j.kv("k", weather.valid ? WEATHER_WORDS[weather.cat] : "");
+  if (weather.valid) weatherJsonMore(j);
   j.raw("}");
   gameJson(j);
   j.key("music"); j.raw("{");
@@ -245,6 +246,7 @@ void stateJson(JBuf& j) {
 void infoJson(JBuf& j) {
   j.raw("{");
   j.kv("name", botName());
+  j.kv("cat", catName());
   j.kv("ver", FW_VERSION);
   j.kv("max", (long)MSG_MAX);
   j.key("moods"); j.raw("[");
@@ -253,6 +255,7 @@ void infoJson(JBuf& j) {
   j.key("exprs"); j.raw("[");
   for (int i = 0; i < E_COUNT; i++) { j.sep(); j.str(EXPRS[i].name); }
   j.raw("]");
+  routineJson(j);
   j.key("settings"); settingsJson(j);
   j.raw("}");
 }

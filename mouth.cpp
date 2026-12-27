@@ -24,6 +24,7 @@ static uint32_t lastAt[8] = { 0 };
 
 void mouthOnExpr(ExprId e, uint32_t now) {
   if (faceScale < 0.95f || mode != MODE_FACE) return;
+  if (moodActRunning() && e != E_JOY) return;                 // the laptop / mug scenes keep the mouth hidden
   for (uint8_t i = 0; i < COUNT_OF(MOMENTS); i++) {
     if (MOMENTS[i].e != e) continue;
     MouthKind k = MOMENTS[i].k;

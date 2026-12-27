@@ -44,19 +44,27 @@ static void countFocusSession() {
 }
 
 // ---------------- Menu ----------------
-static const char* const MENU_ITEMS[] = { "Focus", "Timer", "Snake", "Bricks", "Stats", "Phone", "Wi-Fi", "Back" };
+static const char* const MENU_ITEMS[] = { "Focus", "Timer", "Weather", "Snake", "Bricks", "Stats", "Phone", "Wi-Fi", "Back" };
 static const uint8_t MENU_COUNT = COUNT_OF(MENU_ITEMS);
 static uint8_t menuIdx = 0;
 
 // ---------------- Focus ----------------
 static bool focusBreak = false, focusPaused = false;
-static uint32_t focusEnd = 0, focusLeft = 0, celebrateUntil = 0;
+static uint32_t focusEnd = 0, focusLeft = 0, celebrateUntil = 0, focusBreakAt = 0;
 static uint8_t focusRun = 0;
 
+uint32_t focusLeftMs() {
+  if (mode != MODE_FOCUS) return 0;
+  uint32_t now = millis();
+  return focusPaused ? focusLeft : (focusEnd > now ? focusEnd - now : 0);
+}
+
 static void focusStartPhase(bool brk) {
+  focusBreakAt = 0;
   focusBreak = brk;
   focusPaused = false;
   focusEnd = millis() + (uint32_t)(brk ? cfg.break_min : cfg.focus_min) * 60000UL;
+  moodActFocus(!brk && random(100) < cfg.work_focus);  // this session: the bot working, or the big timer
   Serial.printf("focus: %s for %ld min\n", brk ? "break" : "focus", (long)(brk ? cfg.break_min : cfg.focus_min));
 }
 
@@ -93,6 +101,7 @@ void enterMode(Mode m) {
 }
 
 static void exitToFace(ExprId reaction, uint32_t ms) {
+  moodActFocus(false);
   mode = MODE_FACE;
   selfPlay = false;
   lastInteraction = millis();
@@ -146,11 +155,12 @@ bool activityEvent(uint8_t e, uint8_t clicks) {
         switch (menuIdx) {
           case 0: enterMode(MODE_FOCUS);  break;
           case 1: enterMode(MODE_TIMER);  break;
-          case 2: enterMode(MODE_SNAKE);  break;
-          case 3: enterMode(MODE_BRICKS); break;
-          case 4: enterMode(MODE_STATS);  break;
-          case 5: enterMode(MODE_PHONE);  break;
-          case 6: exitToFace(E_COUNT, 0); portalRequested = true; break;
+          case 2: exitToFace(E_COUNT, 0); weatherCardShow(12000, WXR_ASKED); break;
+          case 3: enterMode(MODE_SNAKE);  break;
+          case 4: enterMode(MODE_BRICKS); break;
+          case 5: enterMode(MODE_STATS);  break;
+          case 6: enterMode(MODE_PHONE);  break;
+          case 7: exitToFace(E_COUNT, 0); portalRequested = true; break;
           default: exitToFace(E_COUNT, 0); break;
         }
       }
@@ -217,8 +227,13 @@ void activityTick(uint32_t now) {
       if (now - lastActInput > 60000) exitToFace(E_COUNT, 0);
       break;
     case MODE_FOCUS:
-      if (!focusPaused && now >= focusEnd) {
-        if (!focusBreak) { focusRun++; countFocusSession(); celebrateUntil = now + 3000; focusStartPhase(true); }
+      if (focusBreakAt && now >= focusBreakAt) { focusBreakAt = 0; focusStartPhase(true); break; }
+      if (!focusBreakAt && !focusPaused && now >= focusEnd) {
+        if (!focusBreak) {
+          focusRun++; countFocusSession(); celebrateUntil = now + 3000;
+          if (moodActFocusView()) { moodActCelebrate(); focusBreakAt = now + 1900; }   // hop + confetti first
+          else focusStartPhase(true);
+        }
         else             { celebrateUntil = now + 2000; focusStartPhase(false); }
       }
       break;

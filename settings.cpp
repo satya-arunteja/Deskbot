@@ -60,6 +60,15 @@ static const Setting SETTINGS[] = {
   // eyes
   { "curiosity",    &cfg.curiosity,     1,    0,    1, "1 = the outer eye grows when looking far to the side" },
   { "sky",          &cfg.sky,           1,    0,    1, "1 = sky act: looks up at the weather" },
+  { "wx_tell",      &cfg.wx_tell,       1,    0,    1, "1 = shows the weather on your first morning greeting and when rain is coming" },
+  { "cat",          &cfg.cat,           1,    0,    1, "1 = Chinnu the cat visits" },
+  { "cat_pd",       &cfg.cat_pd,        3,    0,   10, "cat visits per day (08:00-22:00, 90 min apart)" },
+  { "learn",        &cfg.learn,         1,    0,    1, "1 = learn your day (on the bot only)" },
+  { "bed_auto",     &cfg.bed_auto,      1,    0,    1, "1 = bedtime follows when you're usually last around (within 90 min)" },
+  { "learn_doze",   &cfg.learn_doze,    1,    0,    1, "1 = doze (dim) in hours you're usually away, after 15 min alone" },
+  { "wk_sat",       &cfg.wk_sat,        1,    0,    1, "1 = Saturday counts as weekend" },
+  { "work_side",    &cfg.work_side,    40,    0,  100, "% of work scenes seen from the side (rest: peeking over the laptop)" },
+  { "work_focus",   &cfg.work_focus,   50,    0,  100, "% of Focus sessions shown as the bot working (rest: big timer)" },
   { "sky_ph",       &cfg.sky_ph,        1,    0,    4, "sky acts per hour (30 min apart; also when rain starts or stops)" },
   // Spotify (needs SPOTIFY_* in secrets.h)
   { "spotify",      &cfg.spotify,       1,    0,    1, "1 = headset on when your Spotify is playing" },

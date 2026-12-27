@@ -126,6 +126,25 @@ input[type=time]{font:inherit;color:var(--text);background:var(--card2);border:1
 .ticks{position:absolute;left:0;right:0;bottom:-4px;height:12px;font-size:10px;color:var(--dim)}
 .ticks span{position:absolute;transform:translateX(-50%)}
 .rd{font-size:14px;margin-top:10px;min-height:20px}.rd b{color:var(--acc)}
+/* weather */
+.wxnow{display:flex;align-items:center;gap:12px;margin-top:8px}
+.wxnow .ic{font-size:40px;line-height:1}
+.wxnow .tp{font-size:34px;font-weight:700;line-height:1}
+.wxgrid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-top:12px}
+.wxgrid div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:8px;text-align:center;font-size:13px}
+.wxgrid b{display:block;font-size:16px;margin-top:2px}
+.wxsoon{margin-top:10px;padding:9px 12px;border-radius:12px;background:rgba(122,170,255,.15);border:1px solid rgba(122,170,255,.4);font-size:14px}
+.wxh{display:flex;gap:6px;overflow-x:auto;margin-top:12px;padding-bottom:4px;scrollbar-width:none}
+.wxh div{flex:none;width:52px;text-align:center;background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:7px 0;font-size:12px;color:var(--dim)}
+.wxh div span{display:block;font-size:20px;margin:3px 0}.wxh div b{display:block;color:var(--text);font-size:14px}
+.wxh div i{display:block;font-style:normal;color:#7aaaff;font-size:11px;min-height:13px}
+/* your day */
+.rbars{display:flex;align-items:flex-end;gap:2px;height:64px;margin:12px 0 2px;position:relative}
+.rbars i{flex:1;background:var(--acc);border-radius:3px 3px 0 0;min-height:2px;opacity:.85}
+.rbars i.now{background:var(--acc2);opacity:1}
+.rmk{position:absolute;top:-6px;bottom:0;width:2px;margin-left:-1px;border-radius:2px}
+.rmk b{position:absolute;top:-12px;left:4px;font-size:10px;font-weight:600;white-space:nowrap}
+.rlines div{margin-top:6px;font-size:14px}.rlines b{color:var(--acc)}
 /* looks */
 html[data-look=pill]{--r:28px;--acc:#ffd37a;--acc2:#9fe6c5;--card:#16181d;--card2:#22252d}
 html[data-look=pill] .card{border:0}
@@ -164,6 +183,14 @@ html[data-look=glass] .sheet .card,html[data-look=glass] #modal .card,html[data-
     <div class="stat"><span>Fun</span><span id="vf"></span></div><div class="bar"><i id="bf"></i></div>
   </div>
 
+  <div class="card wide hide" id="wxcard">
+    <div class="shead"><h2 style="margin:0">Weather</h2><button id="wxshow" style="padding:6px 12px;font-size:13px;border-radius:10px">Show on the bot</button></div>
+    <div class="wxnow"><span class="ic" id="wxic">-</span><div><div class="tp" id="wxt">-</div><div class="sub" id="wxd">-</div></div></div>
+    <div class="wxsoon hide" id="wxsoon"></div>
+    <div class="wxgrid" id="wxg"></div>
+    <div class="wxh" id="wxh"></div>
+  </div>
+
   <div class="card wide">
     <h2>Quick</h2>
     <div id="now" class="hide"><div class="row" style="justify-content:space-between"><span><span class="sub">Now:</span> <b id="nowt">-</b></span><button data-c="act stop" style="padding:5px 11px;font-size:13px;border-radius:10px">Stop</button></div><div class="bar"><i id="nowb"></i></div></div>
@@ -180,6 +207,7 @@ html[data-look=glass] .sheet .card,html[data-look=glass] #modal .card,html[data-
       <button class="big" data-c="wake">Wake</button>
     </div>
     <div class="row" style="margin-top:8px">
+      <button class="big" data-c="cat" id="catbtn">Cat</button>
       <button class="big" data-c="clock">Clock</button>
       <button class="big" data-c="act stop">Stop act</button>
       <button class="big" data-c="face">Face</button>
@@ -265,6 +293,18 @@ html[data-look=glass] .sheet .card,html[data-look=glass] #modal .card,html[data-
     <div class="chips" id="dwin" style="margin-top:10px"></div>
     <div class="tl" id="tl"></div>
     <div class="rd" id="drd">Pick one above, then drag its dots.</div>
+  </div>
+
+  <div class="card wide" id="rcard">
+    <div class="shead">
+      <h2 style="margin:0">Your day</h2>
+      <div class="chips" id="rkind"><span class="chip" data-k="0">weekdays</span><span class="chip" data-k="1">weekends</span></div>
+    </div>
+    <div class="rbars" id="rbars"></div>
+    <div class="ticks" style="position:relative;height:14px;bottom:0"><span style="left:0%">0</span><span style="left:25%">6</span><span style="left:50%">12</span><span style="left:75%">18</span><span style="left:100%">24</span></div>
+    <div class="rlines" id="rlines"></div>
+    <div class="sub" style="margin-top:10px">Learned from when you touch the bot or use this page. Stays on the bot. Switches: Settings &rsaquo; learn, bed_auto, learn_doze, wk_sat.</div>
+    <div class="row" style="margin-top:10px"><button class="big" id="rforget" style="color:var(--bad)">Forget what it learned</button></div>
   </div>
 
   <div class="card wide">
@@ -378,10 +418,12 @@ $('#paddle').addEventListener('input',e=>{const v=e.target.value,now=Date.now();
 // ---- build from /api/info ----
 function buildInfo(){
   $('#name').textContent=info.name;document.title=info.name;
+  if(info.cat)$('#catbtn').textContent=info.cat[0].toUpperCase()+info.cat.slice(1);
   $('#moods').innerHTML=info.moods.map(m=>`<span class="chip" data-m="${m}" data-c="mood ${m}">${m}</span>`).join('');
   $('#exprs').innerHTML=info.exprs.map(x=>`<span class="chip" data-c="expr ${x} 4">${x}</span>`).join('');
   buildSettings();
   drawDay();
+  drawRoutine();
 }
 
 // ---- settings: changes wait for Save; changed rows are marked ----
@@ -551,6 +593,55 @@ tl.addEventListener('pointermove',e=>{if(!drag)return;const r=tl.getBoundingClie
 tl.addEventListener('pointerup',()=>{drag=null;});
 $('#dsave').onclick=()=>$('#ssave').click();$('#dcancel').onclick=()=>$('#scancel').click();
 
+
+// ---- your day: what the bot learned (from /api/info) ----
+let rk=null;
+const hhm=m=>m<0?'-':String(Math.floor(m/60)%24).padStart(2,'0')+':'+String(m%60).padStart(2,'0');
+const hm4=v=>v<0?'-':String(Math.floor(v/100)).padStart(2,'0')+':'+String(v%100).padStart(2,'0');
+function drawRoutine(){
+  const r=info&&info.routine;if(!r){$('#rcard').classList.add('hide');return;}
+  if(rk===null)rk=r.today;
+  $$('#rkind .chip').forEach(c=>c.classList.toggle('sel',+c.dataset.k===rk));
+  const h=r['h'+rk],hr=new Date().getHours();
+  let b=h.map((v,i)=>`<i class="${i===hr&&rk===r.today?'now':''}" style="height:${Math.max(3,v)}%" title="${i}:00 ${v}%"></i>`).join('');
+  const arr=r['arrive'+rk],bed=r['bed'+rk],used=rk===r.today?r.bedUsed:(bed>=0&&sv('bed_auto')?bed:r.bedSet);
+  if(arr>=0)b+=`<div class="rmk" style="left:${arr/1440*100}%;background:var(--ok)"><b style="color:var(--ok)">in</b></div>`;
+  const bm=Math.floor(used/100)*60+used%100;b+=`<div class="rmk" style="left:${bm/1440*100}%;background:#c3a6ff"><b style="color:#c3a6ff">bed</b></div>`;
+  $('#rbars').innerHTML=b;
+  const nA=r['arriveN'+rk],nL=r['lastN'+rk],needL=rk?3:5;
+  const L=[];
+  if(!r.days)L.push('Just started: nothing learned yet. Give it a few days.');
+  else L.push(`Learning for <b>${r.days}</b> day${r.days>1?'s':''}. The bars show how often you're around each hour.`);
+  L.push(arr>=0?`Usually here from <b>${hhm(arr)}</b> <span class="sub">(${nA} days)</span>`:`Arrival: needs 4 days <span class="sub">(has ${nA})</span>`);
+  L.push(r['last'+rk]>=0&&nL>=needL?`Usually last around <b>${hhm(r['last'+rk])}</b> &rarr; bedtime <b>${hm4(bed)}</b> <span class="sub">(your setting ${hm4(r.bedSet)}, max &plusmn;90 min)</span>`
+        :`Bedtime: needs ${needL} nights <span class="sub">(has ${nL})</span>, until then ${hm4(r.bedSet)}`);
+  if(rk===r.today)L.push(`Tonight it goes to bed at <b>${hm4(r.bedUsed)}</b>${r.bedUsed!==r.bedSet?' (learned)':' (your setting)'}${r.doze?' &middot; dozing now (you\'re usually away)':''}`);
+  $('#rlines').innerHTML=L.map(x=>`<div>${x}</div>`).join('');}
+$('#rkind').onclick=e=>{const c=e.target.closest('.chip');if(!c)return;rk=+c.dataset.k;buzz();drawRoutine();};
+$('#rforget').onclick=()=>{$('#mtitle').textContent='Forget your day?';$('#mtext').textContent='The bot starts learning your routine again from zero. Bedtime goes back to your setting.';$('#myes').textContent='Forget';
+  $('#modal').classList.remove('hide');modalYes=async()=>{try{await api('/api/cmd',{c:'routine reset'});info=await api('/api/info');rk=null;drawRoutine();toast('Forgotten');}catch(e){}};};
+setInterval(async()=>{if(document.hidden||!info||Object.keys(pend).length)return;try{const i=await api('/api/info');info.routine=i.routine;drawRoutine();}catch(e){}},120000);
+
+
+// ---- weather card (from /api/state) ----
+const WXE=['\u2600\ufe0f','\u2601\ufe0f','\ud83c\udf2b\ufe0f','\ud83c\udf27\ufe0f','\u26c8\ufe0f','\ud83c\udf28\ufe0f','\ud83d\udd25'],WXN='\ud83c\udf19',WXP='\u26c5';
+let wxSig='';
+function wxIcon(k,day){return k===0&&!day?WXN:(k===1&&day?WXP:WXE[k]||'');}
+function showWeather(w){
+  const c=$('#wxcard');if(!w||!w.ok||w.hi===undefined){c.classList.add('hide');return;}
+  c.classList.remove('hide');
+  const sig=JSON.stringify(w);if(sig===wxSig)return;wxSig=sig;
+  const ks=['clear','cloudy','fog','rain','storm','snow','hot'],k=Math.max(0,ks.indexOf(w.k));
+  $('#wxic').textContent=wxIcon(w.t>=35?6:k,w.day);$('#wxt').textContent=w.t+'\u00b0';
+  $('#wxd').textContent=`${w.k} \u00b7 feels ${w.feels}\u00b0 \u00b7 humidity ${w.hum}%`;
+  const sn=$('#wxsoon');
+  if(w.soon>=0&&k!==3&&k!==4){sn.classList.remove('hide');sn.textContent=`\u2614 Rain likely ${w.soon===0?'within the hour':'around '+String((w.fh+w.soon)%24).padStart(2,'0')+':00'} (${w.h[w.soon][1]}%)`;}
+  else sn.classList.add('hide');
+  $('#wxg').innerHTML=`<div>High / low<b>${w.hi}\u00b0 / ${w.lo}\u00b0</b></div><div>Rain today<b>${w.rmax}%</b></div><div>Sun<b style="font-size:14px">\u2191 ${hhm(w.sr)}<br>\u2193 ${hhm(w.ss)}</b></div>`;
+  $('#wxh').innerHTML=w.h.map((x,i)=>{const hr=(w.fh+i)%24,day=w.sr<0||(hr*60>=w.sr&&hr*60<w.ss);
+    return `<div>${i?String(hr).padStart(2,'0')+':00':'now'}<span>${wxIcon(x[2],day)}</span><b>${x[0]}\u00b0</b><i>${x[1]>=20?x[1]+'%':''}</i></div>`;}).join('');}
+$('#wxshow').onclick=()=>cmd('weather show');
+
 // ---- look (this phone only) ----
 function lookUi(){const l=document.documentElement.dataset.look||'cards';$$('#looks .chip').forEach(c=>c.classList.toggle('sel',c.dataset.l===l));
   const m=document.querySelector('meta[name=theme-color]');if(m)m.content=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim()||'#0c0d11';}
@@ -567,12 +658,13 @@ function show(){
   $('#mood').textContent=s.asleep?'asleep':s.mood;
   $('#expr').textContent=s.act!=='none'?'playing: '+s.act:(s.mode!=='face'?s.mode:s.expr);
   const on=s.act&&s.act!=='none';$('#now').classList.toggle('hide',!on);
-  if(on){const W={music:'Music',sky:'Sky',nap:'Nap',bed:'Bedtime'};$('#nowt').textContent=(W[s.act]||s.act)+(s.actk?' · '+s.actk:'');
+  if(on){const W={music:'Music',sky:'Sky',nap:'Nap',bed:'Bedtime',work:'Working',coffee:'Coffee',cat:(info&&info.cat?info.cat[0].toUpperCase()+info.cat.slice(1):'Cat')+' visiting'};$('#nowt').textContent=(W[s.act]||s.act)+(s.actk?' · '+s.actk:'');
     const p=s.actp===undefined?-1:s.actp;$('#now').classList.toggle('endless',p<0);if(p>=0)$('#nowb').style.width=p+'%';}
   if(s.you!==undefined){$$('#you .chip').forEach(c=>c.classList.toggle('sel',c.dataset.u===s.you));
     $('#youh').textContent=(YOUH[s.you]||'')+(s.you!=='none'?` · ${s.youm} min left`:' Pick one: it lasts 4 h.');}
   $('#face').className='face '+(s.asleep?'asleep':s.mood)+(live&&scrOk?' hide':'');
   const m=s.music||{};$('#song').classList.toggle('hide',!(m.on||m.err));$('#song').textContent=m.err?'Spotify: '+m.err:(m.on?'\u266a '+(m.t||'')+(m.a?' \u2014 '+m.a:'')+' \u00b7 on Spotify':'');
+  showWeather(s.weather);
   $('#temp').textContent=s.weather.ok?s.weather.t+'\u00b0':'-';$('#wx').textContent=s.weather.ok?s.weather.k:'no weather';
   for(const[k,id]of[['energy','e'],['social','s'],['fun','f']]){$('#b'+id).style.width=s[k]+'%';$('#v'+id).textContent=s[k];}
   $$('#moods .chip').forEach(c=>c.classList.toggle('sel',c.dataset.m===s.mood));

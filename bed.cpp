@@ -35,8 +35,8 @@ static uint32_t dayKey() {
 static bool bedtimeNow() {
   struct tm ti;
   if (!nowTm(ti)) return false;
-  int hm = ti.tm_hour * 100 + ti.tm_min, off = cfg.night_off * 100;
-  return cfg.bed_time > off ? (hm >= cfg.bed_time || hm < off) : (hm >= cfg.bed_time && hm < off);
+  int hm = ti.tm_hour * 100 + ti.tm_min, off = cfg.night_off * 100, bt = bedTimeHM();   // learned or set
+  return bt > off ? (hm >= bt || hm < off) : (hm >= bt && hm < off);
 }
 
 static void screenOn() {

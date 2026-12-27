@@ -21,7 +21,7 @@
 #define SPOTIFY_REFRESH_TOKEN ""
 #endif
 
-#define FW_VERSION "1.6.0"
+#define FW_VERSION "1.8.1"
 #define BOT_NAME   "deskbot_satya!"           // default name; change it any time from the phone or with: name <text>
 
 #define COUNT_OF(a) (sizeof(a) / sizeof((a)[0]))
@@ -58,6 +58,10 @@ struct Config {
   int32_t bed_time, bed_dark, nap_on, nap_off, nap_min;
   int32_t curiosity, spotify, sp_poll, sp_title;
   int32_t sky, sky_ph;
+  int32_t work_side, work_focus;
+  int32_t learn, bed_auto, learn_doze, wk_sat;
+  int32_t cat, cat_pd;
+  int32_t wx_tell;
 };
 extern Config cfg;
 inline uint32_t frameMs() { return 1000UL / (uint32_t)cfg.fps; }
@@ -81,6 +85,7 @@ enum : uint8_t { EV_TAP, EV_DTAP, EV_TTAP, EV_POKES, EV_LONG, EV_HOLD };
 enum Greeting : uint8_t { GREET_NONE, GREET_MORNING, GREET_WELCOME, GREET_SLEEPY };
 enum Mode : uint8_t { MODE_FACE, MODE_MENU, MODE_FOCUS, MODE_TIMER, MODE_SNAKE, MODE_BRICKS, MODE_STATS, MODE_PHONE };
 enum WeatherKind : uint8_t { W_CLEAR, W_CLOUDY, W_FOG, W_RAIN, W_STORM, W_SNOW, W_HOT };
+#define WX_HOURS 12
 struct Weather {
   bool valid;
   float tempC;
@@ -88,6 +93,12 @@ struct Weather {
   bool isDay;
   int16_t sunriseMin, sunsetMin;   // minutes after midnight
   uint32_t fetchedAt;
+  // added in v1.8.1 (all from the same free Open-Meteo request)
+  float feelsC = 0, hiC = 0, loC = 0;
+  uint8_t humidity = 0, rainMax = 0;         // %, today's highest chance of rain
+  uint8_t hours = 0, firstHour = 0;          // hourly forecast from the current hour
+  int8_t hT[WX_HOURS] = {};                  // temperature
+  uint8_t hP[WX_HOURS] = {}, hC[WX_HOURS] = {};   // rain chance %, kind
 };
 
 struct EyeShape {
@@ -441,6 +452,54 @@ float userActFactor();
 uint8_t userIdleWeight(ExprId e, uint8_t w);
 float userIdleGap();
 bool userNoSeek();
+// moodacts.cpp - scenes for your mood: work (busy, Focus option) and coffee (tired)
+bool moodActRunning();
+const char* moodActName();
+const char* moodActKind();
+void moodActStart(const char* what, uint32_t now);  // "work", "work front", "work side", "coffee"
+void moodActStop();
+void moodActInterrupt(uint32_t now);
+bool moodActFace(uint32_t now, ExprId& want, uint16_t& fx);
+void moodActDraw(uint32_t now);
+bool moodActTick(uint32_t now);
+int moodActProgress();
+void moodActFocus(bool on);
+bool moodActFocusView();
+void moodActCelebrate();
+uint32_t focusLeftMs();
+// routine.cpp - learns your day (offline, on the bot only)
+void routineBegin();
+void routineTick(uint32_t now);
+void routineReset();
+void routinePrint();
+void routineJson(JBuf& j);
+int routineBedtimeHM();                             // learned bedtime HHMM, or -1
+int bedTimeHM();                                    // what the bed act uses (learned or set)
+bool routineOnTime(uint32_t now);
+bool routineDozing();
+// cat.cpp - Chinnu, the bot's cat (visits)
+void catBegin();
+bool catRunning();
+void catStart(const char* what, uint32_t now);    // "" = random, or sit/nap/play/jump/snub
+void catStop();
+void catInterrupt(uint32_t now);
+bool catFace(uint32_t now, ExprId& want, uint16_t& fx);
+void catDraw(uint32_t now);
+bool catTick(uint32_t now);
+int catProgress();
+const char* catName();
+const char* catVisitName();
+void setCatName(const char* n);
+// wxcard.cpp - the weather screen (menu, phone, morning, rain coming)
+enum WxReason : uint8_t { WXR_ASKED, WXR_MORNING, WXR_RAIN };
+void weatherCardShow(uint32_t ms, uint8_t reason);
+bool weatherCardShowing(uint32_t now);
+bool weatherCardDismiss();
+void drawWeatherCard(uint32_t now);
+void weatherCardTick(uint32_t now);
+int weatherRainSoon(int withinHours);          // hours until rain (chance >= 60%), or -1
+void weatherJsonMore(JBuf& j);
+void weatherCardMorning(uint32_t now);
 void actStop();
 void actInterrupt(uint32_t now);
 bool actFace(uint32_t now, ExprId& want, uint16_t& fx);

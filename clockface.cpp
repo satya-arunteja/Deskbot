@@ -148,6 +148,7 @@ void updateAttention(uint32_t now) {
   if (attention == AT_IDLE)  target = cfg.bright_idle;
   if (attention == AT_CLOCK) target = cfg.bright_clock;
   if (attention == AT_NIGHT) target = now - lastInteraction < 20000 ? cfg.bright_idle : cfg.bright_night;   // readable right after you interact
+  if (routineDozing()) target = min(target, (uint8_t)max(cfg.bright_night, (int32_t)8));   // dozing: dim
   if ((now < chimeUntil || now < seekUntil) && target < cfg.bright_idle) target = cfg.bright_idle;
   uint8_t bb = bedBrightness();
   if (bb) target = bb;                               // in bed: dim

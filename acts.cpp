@@ -231,7 +231,7 @@ void simTrace(uint32_t t, bool hand, float hx, float hy, bool hs, float cx, floa
 #endif
 
 // ---------------- Public ----------------
-bool actRunning() { return act != ACT_NONE || bedRunning() || skyRunning(); }
+bool actRunning() { return act != ACT_NONE || bedRunning() || skyRunning() || moodActRunning() || catRunning(); }
 
 void actStartMusic(uint32_t now) {
   skyStop();
@@ -248,11 +248,13 @@ static void actStartMusicHold(uint32_t now) {
   Serial.println("act: music (your Spotify)");
 }
 
-void actStop() { skyStop(); if (act != ACT_NONE) { act = ACT_NONE; musicHold = false; faceOffX = faceOffY = 0; } }
+void actStop() { skyStop(); moodActStop(); catStop(); if (act != ACT_NONE) { act = ACT_NONE; musicHold = false; faceOffX = faceOffY = 0; } }
 
 // a touch during the act: if the headset is on, skip to taking it off; otherwise just stop
 void actInterrupt(uint32_t now) {
   if (skyRunning()) { skyInterrupt(now); return; }
+  if (moodActRunning()) { moodActInterrupt(now); return; }
+  if (catRunning()) { catInterrupt(now); return; }
   if (act != ACT_MUSIC) return;
   uint32_t t = now - actT0;
   if (musicHold && t < phaseEnd[P_LISTEN]) {
@@ -267,6 +269,8 @@ void actInterrupt(uint32_t now) {
 bool actFace(uint32_t now, ExprId& want, uint16_t& fx) {
   if (bedRunning()) return bedFace(now, want, fx);
   if (skyRunning()) return skyFace(now, want, fx);
+  if (moodActRunning()) return moodActFace(now, want, fx);
+  if (catRunning()) return catFace(now, want, fx);
   if (act == ACT_NONE) return false;
   uint32_t t = now - actT0;
   if (t >= phaseEnd[P_COUNT - 1]) { actStop(); Serial.println("act: done"); return false; }
@@ -286,6 +290,8 @@ bool actFace(uint32_t now, ExprId& want, uint16_t& fx) {
 void actDraw(uint32_t now) {
   if (bedRunning()) { bedDraw(now); return; }
   if (skyRunning()) { skyDraw(now); return; }
+  if (moodActRunning()) { moodActDraw(now); return; }
+  if (catRunning()) { catDraw(now); return; }
   if (act == ACT_NONE) return;
   uint32_t t = now - actT0;
   Pose o; musicPose(t, o);
@@ -360,7 +366,9 @@ void actTick(uint32_t now) {
     actStartMusicHold(now);
     return;
   }
+  if (moodActTick(now)) return;                                      // your mood first (busy, tired)
   if (!actRunning() && skyTick(now)) return;
+  if (!actRunning() && catTick(now)) return;
   if (!cfg.acts || actRunning()) return;
   if (now < nextRoll) return;
   nextRoll = now + 60000;
@@ -378,6 +386,8 @@ bool actMusicHold() { return act == ACT_MUSIC && musicHold; }
 
 int actProgress() {
   if (skyRunning()) return skyProgress();
+  if (moodActRunning()) return moodActProgress();
+  if (catRunning()) return catProgress();
   if (act != ACT_MUSIC || musicHold) return -1;
   uint32_t t = millis() - actT0, end = phaseEnd[P_COUNT - 1];
   return end ? (int)min(100UL, (unsigned long)t * 100UL / end) : -1;
@@ -389,4 +399,4 @@ void actStatus() {
                 (long)cfg.busy_on, (long)cfg.busy_off, (long)cfg.music_s);
 }
 
-const char* actName() { return bedRunning() ? bedName() : skyRunning() ? "sky" : ACT_NAMES[act]; }
+const char* actName() { return bedRunning() ? bedName() : skyRunning() ? "sky" : moodActRunning() ? moodActName() : catRunning() ? "cat" : ACT_NAMES[act]; }
